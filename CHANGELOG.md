@@ -28,3 +28,5 @@ First public release.
 - `tests/test_monitoring_gat_latency.py::test_monitoring_db_source_bucket_boundary_at_exactly_100ms`:
   a sample at exactly 100 ms is not counted in the expected bucket.
 Both tests are marked `xfail` until fixed.
+- `tests/test_admin_sync_to_memgraph.py::test_sync_status_direction_when_both_have_rows`
+  is flaky on CI (mocked query results can be consumed by background init) and is marked `xfail`.
