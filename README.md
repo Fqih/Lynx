@@ -50,9 +50,9 @@ flowchart TD
         MA --> SS
     end
 
-    UA -.tools.-> PG
-    MA -.tools.-> PG
-    UA -.tools.-> MG
+    UA -. tools .-> PG
+    MA -. tools .-> PG
+    UA -. tools .-> MG
 ```
 
 Agent tools (see `services/llm_service.py`):
