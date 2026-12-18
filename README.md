@@ -1,5 +1,9 @@
 <p align="center">
-  <img src="docs/assets/logo.png" alt="Lynx logo" width="160">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/logo-light.svg">
+    <img src="docs/assets/logo-light.svg" alt="Lynx logo" width="160">
+  </picture>
 </p>
 
 <h1 align="center">Lynx</h1>
@@ -28,18 +32,27 @@ not a production fraud system. Read [Limitations](#limitations) before using it.
 
 ## Architecture
 
-```
-Client ──HTTPS──▶ Caddy (reverse proxy + TLS)
-                     │
-                     ▼
-                FastAPI (Lynx) ──▶ PostgreSQL  (transaction log, users, merchants)
-                     │  │    └───▶ Memgraph    (graph traversal)
-                     │  └────────▶ GAT model (.pth) ──▶ saliency + attention
-                     │
-                     └────▶ DeepSeek agentic XAI (function-calling loop)
-                                 ├─ user analyst      (deepseek-chat, ReAct)
-                                 ├─ merchant analyst  (deepseek-chat, ReAct)
-                                 └─ senior synthesizer (deepseek-reasoner)
+```mermaid
+flowchart TD
+    Client([Client]) -->|HTTPS| Caddy[Caddy<br/>reverse proxy + TLS]
+    Caddy --> API[FastAPI<br/>Lynx API]
+    API --> PG[(PostgreSQL<br/>transactions, users, merchants)]
+    API --> MG[(Memgraph<br/>graph traversal)]
+    API --> GAT[GAT model .pth]
+    GAT --> XAI[Saliency + attention]
+    API --> Agents
+
+    subgraph Agents[DeepSeek agentic XAI - function-calling loop]
+        UA[User analyst<br/>deepseek-chat, ReAct]
+        MA[Merchant analyst<br/>deepseek-chat, ReAct]
+        SS[Senior synthesizer<br/>deepseek-reasoner]
+        UA --> SS
+        MA --> SS
+    end
+
+    UA -.tools.-> PG
+    MA -.tools.-> PG
+    UA -.tools.-> MG
 ```
 
 Agent tools (see `services/llm_service.py`):
