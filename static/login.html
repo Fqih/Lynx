@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Login | Lynx</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/public/Logo-icon-tab.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            bg: '#F4F6FB',
+            surface: '#FFFFFF',
+            elevated: '#F8FAFC',
+            border: '#E2E8F0',
+            primary: '#6366f1',
+            'primary-hover': '#4f46e5',
+            success: '#10b981',
+            warning: '#f59e0b',
+            danger: '#ef4444',
+            'txt-primary': '#0F1629',
+            'txt-secondary': '#64748B',
+            'txt-muted': '#94A3B8',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { background-color: #F4F6FB; font-family: 'Inter', system-ui, sans-serif; }
+    .card-glow { box-shadow: 0 25px 50px rgba(0,0,0,0.08), 0 4px 12px rgba(0,0,0,0.05); }
+    input::placeholder { color: #94A3B8; }
+    input:focus { outline: none; box-shadow: 0 0 0 2px #6366f1; }
+  </style>
+</head>
+<body class="min-h-screen bg-[#F4F6FB] flex items-center justify-center p-4">
+
+  <div class="w-full max-w-sm">
+    <!-- Logo -->
+    <div class="text-center mb-8">
+      <div class="inline-flex items-center justify-center mb-4">
+        <img src="/static/public/LOGO-ONLY.png" alt="Lynx" class="h-20 w-auto rounded-full" />
+      </div>
+      <h1 class="text-3xl font-bold text-[#0F1629] tracking-tight">Lynx</h1>
+      <p class="text-[#64748B] text-sm mt-2 leading-relaxed">
+        Sistem Deteksi Fraud berbasis Graph Neural Network
+      </p>
+    </div>
+
+    <!-- Login Card -->
+    <div class="bg-[#FFFFFF] border border-[#E2E8F0] rounded-xl p-8 card-glow">
+      <h2 class="text-base font-semibold text-[#0F1629] mb-6 tracking-tight">Sign In</h2>
+
+      <div id="error-msg" class="hidden mb-4 p-3 bg-[#ef4444]/10 border border-[#ef4444]/30 rounded-lg text-[#ef4444] text-sm"></div>
+
+      <form id="login-form" class="space-y-4">
+        <div>
+          <label class="block text-xs uppercase tracking-widest text-[#94A3B8] mb-1.5">Username</label>
+          <input type="text" id="username" required
+                 class="w-full px-4 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg text-[#0F1629] placeholder-[#94A3B8] transition focus:border-[#6366f1]"
+                 placeholder="Enter username" />
+        </div>
+        <div>
+          <label class="block text-xs uppercase tracking-widest text-[#94A3B8] mb-1.5">Password</label>
+          <input type="password" id="password" required
+                 class="w-full px-4 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg text-[#0F1629] placeholder-[#94A3B8] transition focus:border-[#6366f1]"
+                 placeholder="Enter password" />
+        </div>
+        <button type="submit"
+                class="w-full py-2.5 bg-[#6366f1] hover:bg-[#4f46e5] text-white font-medium rounded-lg transition duration-150">
+          Sign In
+        </button>
+      </form>
+    </div>
+
+    <p class="text-center text-[#94A3B8] text-xs mt-6">
+      &copy; 2026 Lynx - Muhammad Faqih Hakim. All rights reserved.
+    </p>
+  </div>
+
+  <script>
+    const form = document.getElementById('login-form');
+    const errorDiv = document.getElementById('error-msg');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      errorDiv.classList.add('hidden');
+      const username = document.getElementById('username').value.trim();
+      const password = document.getElementById('password').value;
+
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password }),
+          credentials: 'include',
+        });
+        if (!res.ok) {
+          const data = await res.json();
+          errorDiv.textContent = data.detail || 'Login gagal. Periksa kredensial.';
+          errorDiv.classList.remove('hidden');
+          return;
+        }
+        const data = await res.json();
+        window.location.href = data.redirect;
+      } catch (err) {
+        errorDiv.textContent = 'Terjadi kesalahan koneksi. Coba lagi.';
+        errorDiv.classList.remove('hidden');
+      }
+    });
+  </script>
+</body>
+</html>

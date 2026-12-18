@@ -1,0 +1,68 @@
+version: "3.9"
+
+services:
+  lynx-api:
+    build: .
+    image: fqih/lynx:latest
+    container_name: lynx-api
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8000:8000"
+    env_file:
+      - .env
+    volumes:
+      - ./config:/app/config:ro
+      - ./data:/app/data:ro
+      - ./models:/app/models:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  caddy:
+    image: caddy:3-alpine
+    container_name: lynx-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      # Plain-text password; Caddy will bcrypt-hash it on first start.
+      # Generate with:  docker run --rm caddy:3-alpine caddy hash-password --plaintext "your-password"
+      - PROMETHEUS_AUTH=${PROMETHEUS_AUTH:?PROMETHEUS_AUTH must be set}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - lynx-api
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:80/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: lynx-prometheus
+    restart: unless-stopped
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.retention.time=15d'
+
+  # NOTE: `lynx-memgraph` is intentionally NOT declared here.
+  # The VPS runs it as an ad-hoc `docker run --name lynx-memgraph …` so its
+  # data survives compose re-deploys. The API connects via bolt://memgraph:7687
+  # using Docker's internal DNS — that resolution still works because both
+  # containers share the default bridge network the compose project creates.
+  # If we ever want compose to manage it (eg with a named volume), first stop
+  # and remove the ad-hoc container, then add the service below.
+
+volumes:
+  caddy_data:
+  caddy_config:
+  prometheus_data:

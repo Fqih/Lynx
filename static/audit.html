@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Audit Trail | Lynx</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/public/Logo-icon-tab.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/static/css/base.css" />
+  <link rel="stylesheet" href="/static/css/index.css" />
+</head>
+<body class="lynx-body">
+  <!-- ── NAVBAR ─────────────────────────────────────────────────────────── -->
+  <nav class="navbar">
+    <div class="navbar__inner">
+      <a href="/dashboard" class="navbar__brand">
+        <img src="/static/public/LOGO-ONLY.png" alt="Lynx" class="navbar__logo h-10 w-auto" onerror="this.style.display='none'" />
+      </a>
+      <div class="navbar__nav">
+        <a href="/dashboard" class="navbar__link">Dashboard</a>
+        <a href="/monitoring" class="navbar__link">Monitoring</a>
+        <a href="/audit" class="navbar__link is-active">Audit</a>
+      </div>
+      <div class="navbar__actions">
+        <button id="logout-btn" class="btn btn--ghost btn--sm">Logout</button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="page-content" style="max-width:1280px;margin:0 auto;padding:24px">
+    <h1 style="font-size:24px;font-weight:700;margin-bottom:4px">Audit Trail</h1>
+    <p style="font-size:13px;color:var(--text-muted);margin-bottom:20px">
+      Read-only history of every approved and rejected transaction.
+    </p>
+
+    <!-- Sticky filter toolbar -->
+    <div class="card" style="position:sticky;top:0;z-index:5;margin-bottom:16px">
+      <div class="card__body" style="display:grid;grid-template-columns:repeat(4,1fr) auto;gap:12px;align-items:end">
+        <div>
+          <label class="form-label">Search log / user / merchant</label>
+          <input id="f-q" type="search" placeholder="e.g. netflix, 42" class="form-input" />
+        </div>
+        <div>
+          <label class="form-label">Risk</label>
+          <select id="f-risk" class="form-select">
+            <option value="">All</option><option value="low">Low</option>
+            <option value="medium">Medium</option>
+            <option value="high">High</option>
+          </select>
+        </div>
+        <div>
+          <label class="form-label">Prediction</label>
+          <select id="f-pred" class="form-select">
+            <option value="">All</option><option value="FRAUD">FRAUD</option>
+            <option value="NON-FRAUD">NON-FRAUD</option>
+          </select>
+        </div>
+        <div>
+          <label class="form-label">Status</label>
+          <select id="f-status" class="form-select">
+            <option value="">All</option>
+            <option value="approved">Approved</option>
+            <option value="rejected">Rejected</option>
+          </select>
+        </div>
+        <div>
+          <label class="form-label">Reviewer</label>
+          <select id="f-reviewer" class="form-select">
+            <option value="">All</option>
+          </select>
+        </div>
+        <div>
+          <label class="form-label">Date from</label>
+          <input id="f-df" type="date" class="form-input" />
+        </div>
+        <div>
+          <label class="form-label">Date to</label>
+          <input id="f-dt" type="date" class="form-input" />
+        </div>
+        <div style="display:flex;gap:8px;grid-column:span 1">
+          <button id="btn-apply" class="btn btn--primary">Apply</button>
+          <button id="btn-reset" class="btn btn--ghost">Reset</button>
+        </div>
+        <div style="grid-column:span 1">
+          <button id="btn-export" class="btn btn--accent">⤓ Export CSV</button>
+        </div>
+      </div>
+      <div id="result-count" style="margin-top:12px;font-size:12px;color:var(--text-muted)">
+        Loading…
+      </div>
+    </div>
+
+    <!-- Table -->
+    <div class="card">
+      <div class="table-wrap">
+        <table class="table" id="audit-table">
+          <thead>
+            <tr>
+              <th>Log</th><th>User</th><th>Merchant</th><th>Amount</th>
+              <th>Prediction</th><th>Conf.</th><th>Risk</th>
+              <th>Status</th><th>Reviewer</th><th>Reviewed at</th>
+            </tr>
+          </thead>
+          <tbody id="audit-tbody">
+            <tr><td colspan="10" class="text-center text-muted py-6">Loading…</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="pagination" style="display:flex;justify-content:space-between;align-items:center;padding:12px">
+        <button id="btn-prev" class="btn btn--ghost">← Previous</button>
+        <span id="page-indicator">Page 1 / 1</span>
+        <button id="btn-next" class="btn btn--ghost">Next →</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- Modal for ai_explanation detail -->
+  <div id="audit-modal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modal-title">Transaction detail</h3>
+        <button id="modal-close" class="modal-close">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="modal-meta" class="modal-meta"></div>
+        <div>
+          <label class="form-label">AI explanation</label>
+          <div id="modal-explanation" class="analysis-box text-sm"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <a id="modal-tx-link" class="btn btn--primary" href="#">Open transaction detail →</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/js/index.js"></script>
+  <script>
+    // ── State ──────────────────────────────────────────────────
+    const filters = {
+      q: '', risk_level: '', prediction_label: '',
+      review_status: '', reviewer: '', date_from: '', date_to: '',
+    };
+    let page = 1;
+    let total = 0;
+    let per_page = 50;
+    let pages = 0;
+
+    // ── DOM ────────────────────────────────────────────────────
+    const elQ        = document.getElementById('f-q');
+    const elRisk     = document.getElementById('f-risk');
+    const elPred     = document.getElementById('f-pred');
+    const elStatus   = document.getElementById('f-status');
+    const elReviewer = document.getElementById('f-reviewer');
+    const elDf       = document.getElementById('f-df');
+    const elDt       = document.getElementById('f-dt');
+    const elTbody    = document.getElementById('audit-tbody');
+    const elCount    = document.getElementById('result-count');
+    const elPageInd  = document.getElementById('page-indicator');
+
+    // ── Helpers ────────────────────────────────────────────────
+    function applyFilters() {
+      page = 1;
+      loadRows();
+    }
+
+    function resetFilters() {
+      elQ.value = ''; elRisk.value = ''; elPred.value = '';
+      elStatus.value = ''; elReviewer.value = '';
+      elDf.value = ''; elDt.value = '';
+      applyFilters();
+    }
+
+    function buildQueryString(pageArg) {
+      const sp = new URLSearchParams();
+      if (elQ.value)               sp.set('q', elQ.value);
+      if (elRisk.value)            sp.set('risk_level', elRisk.value);
+      if (elPred.value)            sp.set('prediction_label', elPred.value);
+      if (elStatus.value)          sp.set('review_status', elStatus.value);
+      if (elReviewer.value)        sp.set('reviewer', elReviewer.value);
+      if (elDf.value)              sp.set('date_from', elDf.value);
+      if (elDt.value)              sp.set('date_to', elDt.value);
+      if (pageArg)                 sp.set('page', pageArg);
+      if (pageArg)                 sp.set('per_page', per_page);
+      return sp.toString();
+    }
+
+    function exportCsv() {
+      const qs = buildQueryString(null);
+      window.location.href = '/api/audit/export.csv?' + qs;
+    }
+
+    async function loadReviewers() {
+      try {
+        const res = await lynxFetch('/api/audit/reviewers');
+        const json = await res.json();
+        for (const r of (json.reviewers || [])) {
+          const opt = document.createElement('option');
+          opt.value = r; opt.textContent = r;
+          elReviewer.appendChild(opt);
+        }
+      } catch (e) {
+        console.error('reviewers', e);
+      }
+    }
+
+    async function loadRows() {
+      const qs = buildQueryString(page);
+      elCount.textContent = 'Loading…';
+      try {
+        const res = await lynxFetch('/api/audit/transactions?' + qs);
+        const json = await res.json();
+        total = json.total || 0;
+        page  = json.page  || 1;
+        per_page = json.per_page || 50;
+        pages = json.pages || 0;
+        renderRows(json.rows || []);
+        elCount.textContent = total > 0
+          ? `Showing ${json.rows.length} of ${total}`
+          : 'No transactions match the current filters';
+        elPageInd.textContent = `Page ${page} / ${Math.max(1, pages)}`;
+      } catch (e) {
+        elCount.textContent = 'Failed to load: ' + e.message;
+      }
+    }
+
+    function renderRows(rows) {
+      if (!rows.length) {
+        elTbody.innerHTML =
+          '<tr><td colspan="10" class="text-center text-muted py-6">' +
+          'No transactions match the current filters.</td></tr>';
+        return;
+      }
+      elTbody.innerHTML = rows.map(r => `
+        <tr data-log-id="${r.log_id}" class="audit-row" style="cursor:pointer">
+          <td class="font-mono text-xs">${r.log_id}</td>
+          <td class="font-mono text-xs">${r.user_id}</td>
+          <td>${escapeHtml(r.merchant_name || '')}</td>
+          <td class="text-right font-mono">${fmtMoney(r.amount)}</td>
+          <td><span class="badge ${r.prediction_label === 'FRAUD' ? 'badge--fraud' : 'badge--safe'}">${r.prediction_label || '—'}</span></td>
+          <td class="text-right font-mono text-xs">${r.confidence_score != null ? (r.confidence_score * 100).toFixed(0) + '%' : '—'}</td>
+          <td><span class="badge ${riskBadgeClass(r.risk_level)}">${(r.risk_level || '—').toUpperCase()}</span></td>
+          <td><span class="badge ${r.review_status === 'approved' ? 'badge--safe' : 'badge--fraud'}">${r.review_status || '—'}</span></td>
+          <td class="text-xs">${escapeHtml(r.reviewed_by || '')}</td>
+          <td class="text-xs text-muted">${fmtDate(r.reviewed_at)}</td>
+        </tr>
+      `).join('');
+    }
+
+    function openModal(row) {
+      document.getElementById('modal-title').textContent =
+        `Log #${row.log_id} — User ${row.user_id} @ ${row.merchant_name}`;
+      document.getElementById('modal-meta').innerHTML = `
+        <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;font-size:12px;margin-bottom:12px">
+          <div><strong>Prediction:</strong> ${row.prediction_label || '—'}</div>
+          <div><strong>Confidence:</strong> ${row.confidence_score != null ? (row.confidence_score * 100).toFixed(1) + '%' : '—'}</div>
+          <div><strong>Risk:</strong> ${(row.risk_level || '—').toUpperCase()}</div>
+          <div><strong>Status:</strong> ${row.review_status || '—'} by ${escapeHtml(row.reviewed_by || '')}</div>
+          <div><strong>Amount:</strong> ${fmtMoney(row.amount)}</div>
+          <div><strong>Reviewed at:</strong> ${fmtDate(row.reviewed_at)}</div>
+        </div>
+      `;
+      document.getElementById('modal-explanation').innerHTML =
+        escapeHtml(row.ai_explanation || '—').replace(/\n/g, '<br>');
+      document.getElementById('modal-tx-link').href =
+        `/transactions/${row.log_id}`;
+      document.getElementById('audit-modal').classList.remove('hidden');
+    }
+
+    // ── Wire events ────────────────────────────────────────────
+    document.getElementById('btn-apply').addEventListener('click', applyFilters);
+    document.getElementById('btn-reset').addEventListener('click', resetFilters);
+    document.getElementById('btn-export').addEventListener('click', exportCsv);
+    document.getElementById('btn-prev').addEventListener(
+      'click', () => { if (page > 1) { page--; loadRows(); } }
+    );
+    document.getElementById('btn-next').addEventListener(
+      'click', () => { if (page < pages) { page++; loadRows(); } }
+    );
+    elQ.addEventListener('keydown', e => { if (e.key === 'Enter') applyFilters(); });
+    document.getElementById('modal-close').addEventListener(
+      'click', () => document.getElementById('audit-modal').classList.add('hidden')
+    );
+    elTbody.addEventListener('click', e => {
+      const tr = e.target.closest('.audit-row');
+      if (!tr) return;
+      const logId = parseInt(tr.dataset.logId, 10);
+      // Last loaded rows[] not stored; re-fetch single row payload if needed.
+      // Simpler: hit the same JSON endpoint to reload.
+      lynxFetch('/api/audit/transactions?q=' + logId + '&per_page=1')
+        .then(r => r.json())
+        .then(j => { if (j.rows && j.rows[0]) openModal(j.rows[0]); });
+    });
+
+    // ── Init ───────────────────────────────────────────────────
+    loadReviewers();
+    loadRows();
+
+    // Logout
+    document.getElementById('logout-btn').addEventListener('click', async () => {
+      await lynxFetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+      window.location.href = '/';
+    });
+  </script>
+
+  <style>
+    .hidden { display: none !important; }
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,.45);
+      display: flex; align-items: center; justify-content: center; z-index: 50;
+    }
+    .modal-card {
+      background: var(--bg-card, #fff); width: 640px; max-width: 92vw;
+      max-height: 86vh; border-radius: 12px;
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .modal-header,
+    .modal-footer {
+      padding: 12px 16px; display: flex; justify-content: space-between;
+      align-items: center;
+    }
+    .modal-body { padding: 16px; overflow-y: auto; }
+    .modal-close {
+      background: none; border: 0; font-size: 18px; cursor: pointer;
+    }
+    .modal-meta { color: var(--text-muted); }
+    .form-input, .form-select {
+      width: 100%; padding: 6px 8px; border: 1px solid var(--border);
+      border-radius: 6px; font-size: 13px;
+    }
+    .form-label {
+      font-size: 11px; font-weight: 600; text-transform: uppercase;
+      color: var(--text-muted); display: block; margin-bottom: 4px;
+    }
+  </style>
+</body>
+</html>

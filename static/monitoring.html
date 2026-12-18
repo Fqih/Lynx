@@ -1,0 +1,909 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Monitoring | Lynx</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/public/Logo-icon-tab.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; background-color: #F4F6FB; }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #F4F6FB; }
+    ::-webkit-scrollbar-thumb { background: #E2E8F0; border-radius: 3px; }
+
+    .metric-card { background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; padding: 1.25rem; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+
+    /* Gauge bar */
+    .gauge-track { height: 6px; background: #EFF2F8; border-radius: 9999px; overflow: hidden; }
+    .gauge-fill  { height: 100%; border-radius: 9999px; transition: width 0.6s ease; }
+
+    /* Confusion matrix cells */
+    .cm-tp { background: rgba(16,185,129,.1);  border: 1px solid rgba(16,185,129,.25);  color: #10b981; }
+    .cm-fp { background: rgba(239,68,68,.1);   border: 1px solid rgba(239,68,68,.25);   color: #ef4444; }
+    .cm-fn { background: rgba(245,158,11,.1);  border: 1px solid rgba(245,158,11,.25);  color: #f59e0b; }
+    .cm-tn { background: rgba(99,102,241,.1);  border: 1px solid rgba(99,102,241,.25);  color: #6366f1; }
+
+    /* Collapsible */
+    .collapsible-body { overflow: hidden; transition: max-height 0.3s ease; max-height: 0; }
+    .collapsible-body.open { max-height: 600px; }
+
+    /* Retrain button */
+    .btn-retrain:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* Drift indicator */
+    .drift-safe    { color: #10b981; }
+    .drift-warn     { color: #f59e0b; }
+    .drift-danger   { color: #ef4444; }
+    .drift-bar      { height: 4px; border-radius: 9999px; background: #EFF2F8; overflow: hidden; }
+    .drift-fill     { height: 100%; border-radius: 9999px; transition: width 0.5s ease; }
+
+    /* Print page hidden */
+    .print-section { display: none; }
+  </style>
+</head>
+<body class="min-h-screen bg-[#F4F6FB] text-[#0F1629]">
+
+  <nav class="bg-white border-b border-[#E2E8F0] sticky top-0 z-40 h-16 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 h-full flex items-center gap-4">
+
+      <div class="flex items-center gap-2 shrink-0">
+        <img src="/static/public/LOGO-ONLY.png" alt="Lynx" class="h-10 w-auto" />
+        <span class="font-bold text-lg tracking-tight">Lynx</span>
+        <span class="px-2 py-0.5 text-xs rounded-full bg-[#10b981]/10 text-[#10b981] border border-[#10b981]/30 font-medium">Analyst</span>
+      </div>
+
+      <a href="/dashboard"
+         class="text-sm text-[#64748B] hover:text-[#0F1629] px-3 py-1.5 rounded-lg hover:bg-[#F8FAFC] transition flex items-center gap-1.5">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+        </svg>
+        Dashboard
+      </a>
+
+      <div class="ml-auto flex items-center gap-4">
+        <!-- Source selector: auto / prometheus / database. Default "auto" fallback
+             to DB if Prometheus unreachable. -->
+        <div class="flex items-center gap-1 bg-[#F8FAFC] rounded-lg p-0.5 border border-[#E2E8F0]">
+          <button data-source="auto"
+                  class="source-btn px-2.5 py-1 text-xs rounded-md font-medium bg-[#6366f1] text-white"
+                  onclick="setSource('auto')">Auto</button>
+          <button data-source="prometheus"
+                  class="source-btn px-2.5 py-1 text-xs rounded-md font-medium text-[#64748B] hover:text-[#0F1629]"
+                  onclick="setSource('prometheus')">Prometheus</button>
+          <button data-source="database"
+                  class="source-btn px-2.5 py-1 text-xs rounded-md font-medium text-[#64748B] hover:text-[#0F1629]"
+                  onclick="setSource('database')">Database</button>
+        </div>
+
+        <span id="source-badge" class="hidden px-2.5 py-1 text-xs rounded-full font-medium border"></span>
+
+        <span id="last-updated" class="text-xs text-[#94A3B8]">—</span>
+
+        <button onclick="loadMetrics()"
+                class="p-2 text-[#64748B] hover:text-[#0F1629] hover:bg-[#F8FAFC] rounded-lg transition"
+                title="Refresh manual">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+          </svg>
+        </button>
+
+        <button id="logout-btn"
+                class="text-sm text-[#64748B] hover:text-[#0F1629] px-3 py-1.5 hover:bg-[#F8FAFC] rounded-lg transition">
+          Logout
+        </button>
+
+        <button onclick="printReport()"
+                class="p-2 text-[#64748B] hover:text-[#0F1629] hover:bg-[#F8FAFC] rounded-lg transition"
+                title="Print laporan monitoring">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="max-w-7xl mx-auto px-4 py-8 space-y-8">
+
+    <div>
+      <h1 class="text-xl font-semibold tracking-tight">Model Monitoring</h1>
+      <p class="text-[#64748B] text-sm mt-1">Performa GAT berdasarkan feedback review finance.</p>
+    </div>
+
+    <div id="error-banner" class="hidden p-4 bg-[#ef4444]/10 border border-[#ef4444]/30 rounded-xl text-[#ef4444] text-sm"></div>
+
+    <div>
+      <h2 class="text-xs uppercase tracking-widest text-[#94A3B8] mb-4">Performa Model</h2>
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+
+        <div class="metric-card">
+          <div class="flex items-start gap-3 mb-3">
+            <div class="w-9 h-9 rounded-lg bg-[#6366f1]/10 flex items-center justify-center shrink-0">
+              <svg class="w-4 h-4 text-[#6366f1]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="10" stroke-width="1.5"/>
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 8v4l3 3"/>
+              </svg>
+            </div>
+            <div>
+              <p class="text-xs uppercase tracking-widest text-[#94A3B8]">Accuracy</p>
+              <p id="val-accuracy" class="text-2xl font-bold text-[#0F1629] mt-0.5">—</p>
+            </div>
+          </div>
+          <p id="note-accuracy" class="text-xs text-[#94A3B8]">—</p>
+        </div>
+
+        <div class="metric-card">
+          <div class="flex items-start gap-3 mb-3">
+            <div class="w-9 h-9 rounded-lg bg-[#10b981]/10 flex items-center justify-center shrink-0">
+              <svg class="w-4 h-4 text-[#10b981]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="3" stroke-width="1.5"/>
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 2v2m0 16v2M2 12h2m16 0h2"/>
+              </svg>
+            </div>
+            <div>
+              <p class="text-xs uppercase tracking-widest text-[#94A3B8]">Precision</p>
+              <p id="val-precision" class="text-2xl font-bold text-[#0F1629] mt-0.5">—</p>
+            </div>
+          </div>
+          <p id="note-precision" class="text-xs text-[#94A3B8]">—</p>
+        </div>
+
+        <div class="metric-card">
+          <div class="flex items-start gap-3 mb-3">
+            <div class="w-9 h-9 rounded-lg bg-[#f59e0b]/10 flex items-center justify-center shrink-0">
+              <svg class="w-4 h-4 text-[#f59e0b]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/>
+              </svg>
+            </div>
+            <div>
+              <p class="text-xs uppercase tracking-widest text-[#94A3B8]">Recall</p>
+              <p id="val-recall" class="text-2xl font-bold text-[#0F1629] mt-0.5">—</p>
+            </div>
+          </div>
+          <p id="note-recall" class="text-xs text-[#94A3B8]">—</p>
+        </div>
+
+        <div class="metric-card">
+          <div class="flex items-start gap-3 mb-3">
+            <div class="w-9 h-9 rounded-lg bg-[#6366f1]/10 flex items-center justify-center shrink-0">
+              <svg class="w-4 h-4 text-[#6366f1]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+              </svg>
+            </div>
+            <div>
+              <p class="text-xs uppercase tracking-widest text-[#94A3B8]">F1 Score</p>
+              <p id="val-f1" class="text-2xl font-bold text-[#0F1629] mt-0.5">—</p>
+            </div>
+          </div>
+          <p id="note-f1" class="text-xs text-[#94A3B8]">—</p>
+        </div>
+
+      </div>
+    </div>
+
+    <div>
+      <h2 class="text-xs uppercase tracking-widest text-[#94A3B8] mb-4">Distribusi Prediksi</h2>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="metric-card">
+          <h3 class="text-sm font-medium text-[#0F1629] mb-4">Distribusi Risk Level</h3>
+          <canvas id="dist-chart" class="max-h-56"></canvas>
+        </div>
+        <div class="metric-card">
+          <h3 class="text-sm font-medium text-[#0F1629] mb-4">Outcome Review Finance</h3>
+          <canvas id="outcome-chart" class="max-h-56"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <h2 class="text-xs uppercase tracking-widest text-[#94A3B8] mb-4">Latensi Rata-Rata</h2>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+        <div class="metric-card">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-sm font-medium text-[#0F1629]">GAT Inference</h3>
+            <span class="text-xs text-[#94A3B8]">rata-rata per request</span>
+          </div>
+          <p id="val-gat-latency" class="text-3xl font-bold text-[#0F1629] mb-3">—</p>
+          <div class="gauge-track">
+            <div id="gauge-gat" class="gauge-fill bg-[#10b981]" style="width:0%"></div>
+          </div>
+          <div class="flex justify-between mt-1 text-xs text-[#94A3B8]">
+            <span id="val-gat-fast">Cepat (&lt;100ms)</span><span id="val-gat-slow">Lambat (&gt;500ms)</span>
+          </div>
+          <p id="val-gat-sample" class="text-[10px] text-[#94A3B8] mt-1">—</p>
+        </div>
+
+        <div class="metric-card">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-sm font-medium text-[#0F1629]">LLM Explanation</h3>
+            <span class="text-xs text-[#94A3B8]">rata-rata per request</span>
+          </div>
+          <p id="val-llm-latency" class="text-3xl font-bold text-[#0F1629] mb-3">—</p>
+          <div class="gauge-track">
+            <div id="gauge-llm" class="gauge-fill bg-[#10b981]" style="width:0%"></div>
+          </div>
+          <div class="flex justify-between mt-1 text-xs text-[#94A3B8]">
+            <span>Cepat (&lt;2s)</span><span>Lambat (&gt;5s)</span>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- LLM USAGE: tokens, cost, requests (aggregate + per-model breakdown) -->
+    <div>
+      <h2 class="text-xs uppercase tracking-widest text-[#94A3B8] mb-4">LLM Usage</h2>
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+
+        <!-- Total tokens -->
+        <div class="metric-card">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-sm font-medium text-[#0F1629]">Total Tokens</h3>
+            <span class="text-xs text-[#94A3B8]">prompt + completion</span>
+          </div>
+          <p id="val-llm-tokens" class="text-3xl font-bold text-[#0F1629] mb-1">—</p>
+          <p class="text-xs text-[#94A3B8]">
+            <span id="val-llm-prompt" class="text-[#6366f1] font-medium">—</span> prompt /
+            <span id="val-llm-completion" class="text-[#f59e0b] font-medium">—</span> completion
+          </p>
+        </div>
+
+        <!-- Estimated cost -->
+        <div class="metric-card">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-sm font-medium text-[#0F1629]">Estimated Cost</h3>
+            <span class="text-xs text-[#94A3B8]">USD</span>
+          </div>
+          <p id="val-llm-cost" class="text-3xl font-bold text-[#0F1629] mb-1">—</p>
+          <p class="text-xs text-[#94A3B8]">DeepSeek V3 + R1 pricing</p>
+        </div>
+
+        <!-- Total requests -->
+        <div class="metric-card">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-sm font-medium text-[#0F1629]">Total Requests</h3>
+            <span class="text-xs text-[#94A3B8]">success / error</span>
+          </div>
+          <p id="val-llm-reqs" class="text-3xl font-bold text-[#0F1629] mb-1">—</p>
+          <p class="text-xs text-[#94A3B8]">
+            <span id="val-llm-req-success" class="text-[#10b981] font-medium">—</span> success
+            <span id="val-llm-req-error-row" class="hidden">
+              / <span id="val-llm-req-error" class="text-[#ef4444] font-medium">—</span> error
+            </span>
+          </p>
+        </div>
+
+        <!-- Average latency per request -->
+        <div class="metric-card">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-sm font-medium text-[#0F1629]">Avg Latency</h3>
+            <span class="text-xs text-[#94A3B8]">per request</span>
+          </div>
+          <p id="val-llm-avg-latency" class="text-3xl font-bold text-[#0F1629] mb-1">—</p>
+          <p class="text-xs text-[#94A3B8]" id="val-llm-tokens-per-req">— tokens / req</p>
+        </div>
+
+      </div>
+
+      <!-- Per-model breakdown (V3 vs R1) -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+
+        <!-- V3 (deepseek-chat, analyst agents) -->
+        <div class="metric-card border-l-4 border-[#6366f1]">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-sm font-medium text-[#0F1629]">V4-flash <span class="text-[#94A3B8] font-normal">deepseek-chat</span></h3>
+            <span class="text-xs text-[#6366f1] font-medium">analyst agents</span>
+          </div>
+          <div class="grid grid-cols-3 gap-3">
+            <div>
+              <p class="text-xs text-[#94A3B8] mb-1">Tokens</p>
+              <p id="val-v3-tokens" class="text-xl font-bold text-[#0F1629]">—</p>
+              <p class="text-xs text-[#94A3B8]">
+                <span id="val-v3-prompt" class="text-[#6366f1] font-medium">—</span> /
+                <span id="val-v3-completion" class="text-[#f59e0b] font-medium">—</span>
+              </p>
+            </div>
+            <div>
+              <p class="text-xs text-[#94A3B8] mb-1">Cost</p>
+              <p id="val-v3-cost" class="text-xl font-bold text-[#0F1629]">—</p>
+            </div>
+            <div>
+              <p class="text-xs text-[#94A3B8] mb-1">Requests</p>
+              <p id="val-v3-reqs" class="text-xl font-bold text-[#0F1629]">—</p>
+              <p class="text-xs text-[#94A3B8]">
+                <span id="val-v3-success" class="text-[#10b981] font-medium">—</span> ok
+                <span id="val-v3-error-row" class="hidden">
+                  / <span id="val-v3-error" class="text-[#ef4444] font-medium">—</span> err
+                </span>
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- R1 (deepseek-reasoner, synthesis) -->
+        <div class="metric-card border-l-4 border-[#f59e0b]">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-sm font-medium text-[#0F1629]">V4-reasoner <span class="text-[#94A3B8] font-normal">deepseek-reasoner</span></h3>
+            <span class="text-xs text-[#f59e0b] font-medium">synthesis</span>
+          </div>
+          <div class="grid grid-cols-3 gap-3">
+            <div>
+              <p class="text-xs text-[#94A3B8] mb-1">Tokens</p>
+              <p id="val-r1-tokens" class="text-xl font-bold text-[#0F1629]">—</p>
+              <p class="text-xs text-[#94A3B8]">
+                <span id="val-r1-prompt" class="text-[#6366f1] font-medium">—</span> /
+                <span id="val-r1-completion" class="text-[#f59e0b] font-medium">—</span>
+              </p>
+            </div>
+            <div>
+              <p class="text-xs text-[#94A3B8] mb-1">Cost</p>
+              <p id="val-r1-cost" class="text-xl font-bold text-[#0F1629]">—</p>
+            </div>
+            <div>
+              <p class="text-xs text-[#94A3B8] mb-1">Requests</p>
+              <p id="val-r1-reqs" class="text-xl font-bold text-[#0F1629]">—</p>
+              <p class="text-xs text-[#94A3B8]">
+                <span id="val-r1-success" class="text-[#10b981] font-medium">—</span> ok
+                <span id="val-r1-error-row" class="hidden">
+                  / <span id="val-r1-error" class="text-[#ef4444] font-medium">—</span> err
+                </span>
+              </p>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <div>
+      <h2 class="text-xs uppercase tracking-widest text-[#94A3B8] mb-4">Confusion Matrix</h2>
+      <div class="max-w-lg mx-auto">
+        <div class="metric-card">
+          <div class="flex text-xs text-[#94A3B8] mb-2 pl-20">
+            <div class="flex-1 text-center">Predicted FRAUD</div>
+            <div class="flex-1 text-center">Predicted NON-FRAUD</div>
+          </div>
+          <div class="space-y-2">
+            <div class="flex items-stretch gap-2">
+              <div class="w-20 flex items-center justify-end pr-3 text-xs text-[#94A3B8] text-right shrink-0">
+                Actual<br>FRAUD
+              </div>
+              <div class="cm-tp flex-1 rounded-xl p-4 text-center">
+                <p id="cm-tp" class="text-3xl font-bold">0</p>
+                <p class="text-xs mt-1 opacity-70">True Positive</p>
+              </div>
+              <div class="cm-fn flex-1 rounded-xl p-4 text-center">
+                <p id="cm-fn" class="text-3xl font-bold">0</p>
+                <p class="text-xs mt-1 opacity-70">False Negative</p>
+              </div>
+            </div>
+            <div class="flex items-stretch gap-2">
+              <div class="w-20 flex items-center justify-end pr-3 text-xs text-[#94A3B8] text-right shrink-0">
+                Actual<br>NON-FRAUD
+              </div>
+              <div class="cm-fp flex-1 rounded-xl p-4 text-center">
+                <p id="cm-fp" class="text-3xl font-bold">0</p>
+                <p class="text-xs mt-1 opacity-70">False Positive</p>
+              </div>
+              <div class="cm-tn flex-1 rounded-xl p-4 text-center">
+                <p id="cm-tn" class="text-3xl font-bold">0</p>
+                <p class="text-xs mt-1 opacity-70">True Negative</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <button onclick="toggleRaw()"
+              class="w-full flex items-center justify-between p-4 bg-white border border-[#E2E8F0] rounded-xl hover:bg-[#F8FAFC] transition shadow-sm">
+        <div class="flex items-center gap-2">
+          <h2 class="text-sm font-medium text-[#0F1629]">Raw Metrics</h2>
+          <span class="text-xs text-[#94A3B8]">klik untuk expand</span>
+        </div>
+        <svg id="raw-chevron" class="w-4 h-4 text-[#64748B] transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+        </svg>
+      </button>
+      <div id="raw-body" class="collapsible-body">
+        <div class="bg-white border border-t-0 border-[#E2E8F0] rounded-b-xl overflow-hidden shadow-sm">
+          <table class="w-full text-sm">
+            <thead>
+              <tr class="bg-[#F8FAFC] border-b border-[#E2E8F0]">
+                <th class="px-4 py-3 text-left text-xs uppercase tracking-widest text-[#94A3B8]">Metric</th>
+                <th class="px-4 py-3 text-right text-xs uppercase tracking-widest text-[#94A3B8]">Value</th>
+              </tr>
+            </thead>
+            <tbody id="raw-table" class="divide-y divide-[#E2E8F0] text-[#64748B]"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  <div>
+      <h2 class="text-xs uppercase tracking-widest text-[#94A3B8] mb-4">Status & Arsitektur Model</h2>
+      <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+
+        <div class="metric-card">
+          <div class="flex items-center justify-between mb-1">
+            <h3 class="text-sm font-medium text-[#0F1629]">Drift Score</h3>
+            <span id="drift-status-label" class="text-xs font-medium drift-safe">STABLE</span>
+          </div>
+          <p class="text-xs text-[#94A3B8] mb-3">Konsep: perbedaan distribusi prediksi vs review feedback. Nilai tinggi = model perlu retrain.</p>
+          <p id="drift-value" class="text-2xl font-bold text-[#0F1629] mb-2">—</p>
+          <div class="drift-bar mb-2">
+            <div id="drift-fill" class="drift-fill bg-[#10b981]" style="width:0%"></div>
+          </div>
+          <p class="text-xs text-[#94A3B8]">
+            <span class="text-[#10b981]">0-30%: Stabil</span> · <span class="text-[#f59e0b]">30-60%: Waspada</span> · <span class="text-[#ef4444]">60-100%: Retrain</span>
+          </p>
+        </div>
+
+        <div class="metric-card">
+          <div class="flex items-center justify-between mb-1">
+            <h3 class="text-sm font-medium text-[#0F1629]">Informasi Model</h3>
+            <span id="model-status-badge" class="px-2 py-0.5 text-xs rounded-full bg-[#10b981]/10 text-[#10b981] border border-[#10b981]/30 font-medium">—</span>
+          </div>
+          <p class="text-xs text-[#94A3B8] mb-4">Detail versi GAT yang sedang aktif.</p>
+          <div class="space-y-2 text-sm">
+            <div class="flex justify-between">
+              <span class="text-[#94A3B8]">Versi</span>
+              <span id="model-version" class="font-mono text-[#0F1629]">—</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-[#94A3B8]">Terakhir Dilatih</span>
+              <span id="model-last-trained" class="font-mono text-[#0F1629]">—</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-[#94A3B8]">Jumlah Fitur</span>
+              <span id="model-features" class="font-mono text-[#0F1629]">—</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-[#94A3B8]">Hidden Dim</span>
+              <span id="model-hidden" class="font-mono text-[#0F1629]">—</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="metric-card">
+          <div class="flex items-center justify-between mb-1">
+            <h3 class="text-sm font-medium text-[#0F1629]">Arsitektur PyTorch</h3>
+          </div>
+          <p class="text-xs text-[#94A3B8] mb-4">Spesifikasi parameter dinamis GAT.</p>
+          <div class="space-y-2 text-sm">
+            <div class="flex justify-between">
+              <span class="text-[#94A3B8]">Total Parameter</span>
+              <span id="model-param-total" class="font-mono font-semibold text-[#0F1629]">—</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-[#94A3B8]">Trainable Parameter</span>
+              <span id="model-param-train" class="font-mono font-semibold text-[#10b981]">—</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-[#94A3B8]">Attention Heads</span>
+              <span id="model-heads" class="font-mono text-[#0F1629]">—</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-[#94A3B8]">Dropout Rate</span>
+              <span id="model-dropout" class="font-mono text-[#0F1629]">—</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <div id="print-page" class="print-section mt-8 p-6 bg-white text-[#0F1629]">
+      <div class="mb-6" style="border-bottom: 2px solid #E2E8F0; padding-bottom: 16px;">
+        <h1 style="font-size: 20px; font-weight: 700;">Lynx — Laporan Monitoring Model</h1>
+        <p id="print-date" style="font-size: 12px; color: #64748B; margin-top: 4px;">Generated: —</p>
+      </div>
+      <div id="print-content"></div>
+    </div>
+
+  </div><script>
+  let distChart    = null;
+  let outcomeChart = null;
+  let rawOpen      = false;
+
+  // ── INIT ──────────────────────────────────────────────────────────────
+  document.addEventListener('DOMContentLoaded', () => {
+    loadMetrics(); // Sekarang loadMetrics ini nembak /dashboard yg isinya lengkap
+    setInterval(loadMetrics, 30000);
+  });
+
+  document.getElementById('logout-btn').addEventListener('click', async () => {
+    await fetch('/api/auth/logout', { credentials: 'include' });
+    window.location.href = '/';
+  });
+
+  // ── SOURCE SELECTOR (auto / prometheus / database) ─────────────────────────
+  // Persist user choice in localStorage so the choice survives across reloads.
+  let currentSource = localStorage.getItem('lynx.monitoring.source') || 'auto';
+
+  function setSource(src) {
+    currentSource = src;
+    localStorage.setItem('lynx.monitoring.source', src);
+    // Update button states
+    document.querySelectorAll('.source-btn').forEach(btn => {
+      const isActive = btn.dataset.source === src;
+      btn.className = 'source-btn px-2.5 py-1 text-xs rounded-md font-medium ' + (
+        isActive
+          ? 'bg-[#6366f1] text-white'
+          : 'text-[#64748B] hover:text-[#0F1629]'
+      );
+    });
+    loadMetrics(); // Refresh immediately with new source
+  }
+
+  // On page load, reflect the persisted source (default = auto)
+  (function initSourceSelector() {
+    document.querySelectorAll('.source-btn').forEach(btn => {
+      const isActive = btn.dataset.source === currentSource;
+      btn.className = 'source-btn px-2.5 py-1 text-xs rounded-md font-medium ' + (
+        isActive
+          ? 'bg-[#6366f1] text-white'
+          : 'text-[#64748B] hover:text-[#0F1629]'
+      );
+    });
+  })();
+
+  // ── LOAD METRICS & MODEL INFO SATU PINTU ──────────────────────────────
+  async function loadMetrics() {
+    try {
+      // FIX: URL pakai ?source= sesuai pilihan user (auto/prometheus/database)
+      const url = `/api/monitoring/dashboard?source=${encodeURIComponent(currentSource)}`;
+      const res = await fetch(url, { credentials: 'include' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+
+      document.getElementById('error-banner').classList.add('hidden');
+
+      // Update semua komponen UI secara berurutan
+      updateUI(data);
+      updateModelInfoUI(data); // Injeksi update arsitektur
+      updateLastUpdated();
+      updateSourceBadge(data.source);
+    } catch (e) {
+      document.getElementById('error-banner').textContent = 'Gagal memuat metrics: ' + e.message;
+      document.getElementById('error-banner').classList.remove('hidden');
+    }
+  }
+
+  function updateLastUpdated() {
+    const now = new Date();
+    document.getElementById('last-updated').textContent =
+      'Last updated: ' + now.toLocaleTimeString('id-ID');
+  }
+
+  function updateSourceBadge(source) {
+    const badge = document.getElementById('source-badge');
+    badge.classList.remove('hidden');
+    if (source === 'prometheus') {
+      badge.textContent = 'source: prometheus';
+      badge.className = 'px-2.5 py-1 text-xs rounded-full font-medium border bg-[#6366f1]/10 text-[#6366f1] border-[#6366f1]/30';
+    } else {
+      badge.textContent = 'source: database';
+      badge.className = 'px-2.5 py-1 text-xs rounded-full font-medium border bg-[#f59e0b]/10 text-[#f59e0b] border-[#f59e0b]/30';
+    }
+  }
+
+  // ── UPDATE UI (METRIKS UTAMA) ─────────────────────────────────────────
+  function updateUI(data) {
+    const reviewed = data.total_reviewed || 0;
+    const noteText = reviewed > 0
+      ? `Berdasarkan ${reviewed} review finance`
+      : 'Belum ada data review';
+    const naOrPct = (val) => reviewed > 0 ? (val * 100).toFixed(1) + '%' : 'N/A';
+
+    // Performance cards
+    document.getElementById('val-accuracy').textContent  = naOrPct(data.accuracy  || 0);
+    document.getElementById('val-precision').textContent = naOrPct(data.precision || 0);
+    document.getElementById('val-recall').textContent    = naOrPct(data.recall    || 0);
+    document.getElementById('val-f1').textContent        = naOrPct(data.f1_score  || 0);
+    ['accuracy','precision','recall','f1'].forEach(k =>
+      document.getElementById(`note-${k}`).textContent = noteText
+    );
+
+    // Confusion matrix
+    const fb = data.feedback_breakdown || {};
+    document.getElementById('cm-tp').textContent = fb.true_positive  || 0;
+    document.getElementById('cm-fp').textContent = fb.false_positive || 0;
+    document.getElementById('cm-fn').textContent = fb.false_negative || 0;
+    document.getElementById('cm-tn').textContent = fb.true_negative  || 0;
+
+    // Distribution charts
+    const dist = data.prediction_distribution || {};
+    renderDistChart([dist.fraud_high||0, dist.fraud_medium||0, dist.non_fraud_low||0]);
+    renderOutcomeChart([fb.true_positive||0, fb.false_positive||0, fb.false_negative||0, fb.true_negative||0]);
+
+    // Latency
+    const gatMs = data.latency_gat_avg_ms;
+    const llmS  = data.latency_llm_avg_s;
+
+    if (gatMs != null) {
+      document.getElementById('val-gat-latency').textContent = gatMs.toFixed(1) + ' ms';
+      const pct   = Math.min(gatMs / 500 * 100, 100);
+      const color = gatMs < 100 ? '#10b981' : gatMs < 500 ? '#f59e0b' : '#ef4444';
+      document.getElementById('gauge-gat').style.width = pct + '%';
+      document.getElementById('gauge-gat').style.background = color;
+      // Cepat / Lambat bucket breakdown — sourced from DB
+      // (`latency_gat_buckets`). Without this the labels are static text
+      // and the operator can't tell whether the avg is being skewed by
+      // a few outliers or reflects every recent inference.
+      const b = data.latency_gat_buckets;
+      if (b && b.sample_count > 0) {
+        document.getElementById('val-gat-fast').textContent =
+          `Cepat <100ms · ${b.fast_pct.toFixed(0)}%`;
+        document.getElementById('val-gat-slow').textContent =
+          `${b.slow_pct.toFixed(0)}% · Lambat >500ms`;
+        document.getElementById('val-gat-sample').textContent =
+          `n = ${b.sample_count.toLocaleString('id-ID')} inferensi`;
+      }
+    } else {
+      document.getElementById('val-gat-latency').textContent = '—';
+      document.getElementById('val-gat-sample').textContent =
+        'belum ada data inference';
+    }
+
+    if (llmS != null) {
+      document.getElementById('val-llm-latency').textContent = llmS.toFixed(2) + ' s';
+      const pct   = Math.min(llmS / 5 * 100, 100);
+      const color = llmS < 2 ? '#10b981' : llmS < 5 ? '#f59e0b' : '#ef4444';
+      document.getElementById('gauge-llm').style.width = pct + '%';
+      document.getElementById('gauge-llm').style.background = color;
+    } else {
+      document.getElementById('val-llm-latency').textContent = '—';
+    }
+
+    // ── LLM Usage (tokens, cost, requests) ──────────────────────────────────
+    const llm = data.llm_usage || {};
+    const fmtInt = (v) => v != null ? v.toLocaleString('id-ID') : '—';
+    const fmtUSD = (v) => v != null ? '$' + (v < 0.01 ? v.toFixed(6) : v.toFixed(4)) : '—';
+
+    document.getElementById('val-llm-tokens').textContent      = fmtInt(llm.total_tokens);
+    document.getElementById('val-llm-prompt').textContent       = fmtInt(llm.prompt_tokens);
+    document.getElementById('val-llm-completion').textContent   = fmtInt(llm.completion_tokens);
+    document.getElementById('val-llm-cost').textContent         = fmtUSD(llm.cost_usd);
+    document.getElementById('val-llm-reqs').textContent        = fmtInt(llm.requests_total);
+    document.getElementById('val-llm-req-success').textContent = fmtInt(llm.requests_success);
+
+    // Show error count only if errors > 0 (hide the row otherwise)
+    const errRow = document.getElementById('val-llm-req-error-row');
+    if (llm.requests_error && llm.requests_error > 0) {
+      errRow.classList.remove('hidden');
+      document.getElementById('val-llm-req-error').textContent = fmtInt(llm.requests_error);
+    } else {
+      errRow.classList.add('hidden');
+    }
+
+    // Avg latency (use existing llmS) + tokens/req derivation
+    document.getElementById('val-llm-avg-latency').textContent = llmS != null ? llmS.toFixed(2) + ' s' : '—';
+    if (llm.requests_total && llm.total_tokens) {
+      const tpr = Math.round(llm.total_tokens / llm.requests_total);
+      document.getElementById('val-llm-tokens-per-req').textContent =
+        tpr.toLocaleString('id-ID') + ' tokens / req';
+    } else {
+      document.getElementById('val-llm-tokens-per-req').textContent = '— tokens / req';
+    }
+
+    // ── Per-model breakdown (V3 vs R1) ────────────────────────────────────
+    const byModel = (llm.by_model) || {};
+    function paintModel(slug) {
+      const m = byModel[slug] || {};
+      const prefix = slug === 'deepseek-chat' ? 'v3' : 'r1';
+      document.getElementById(`val-${prefix}-tokens`).textContent     = fmtInt(m.total_tokens);
+      document.getElementById(`val-${prefix}-prompt`).textContent      = fmtInt(m.prompt_tokens);
+      document.getElementById(`val-${prefix}-completion`).textContent  = fmtInt(m.completion_tokens);
+      document.getElementById(`val-${prefix}-cost`).textContent        = fmtUSD(m.cost_usd);
+      document.getElementById(`val-${prefix}-reqs`).textContent        = fmtInt(m.requests_total);
+      document.getElementById(`val-${prefix}-success`).textContent     = fmtInt(m.requests_success);
+      const errRow = document.getElementById(`val-${prefix}-error-row`);
+      if (m.requests_error && m.requests_error > 0) {
+        errRow.classList.remove('hidden');
+        document.getElementById(`val-${prefix}-error`).textContent = fmtInt(m.requests_error);
+      } else {
+        errRow.classList.add('hidden');
+      }
+    }
+    paintModel('deepseek-chat');
+    paintModel('deepseek-reasoner');
+
+    // Raw table
+    const rawRows = [
+      ['Total Transaksi Submit', data.total_submitted ?? data.total_tx ?? '—'],
+      ['Total Fraud',            data.total_fraud    ?? '—'],
+      ['Total Non-Fraud',        data.total_non_fraud ?? '—'],
+      ['Total Medium Risk',      data.total_medium   ?? '—'],
+      ['Total Pending Review',   data.total_pending  ?? '—'],
+      ['Review Approved',        data.review_counts?.approved ?? '—'],
+      ['Review Rejected',        data.review_counts?.rejected ?? '—'],
+      ['True Positive',          fb.true_positive  ?? '—'],
+      ['False Positive',         fb.false_positive ?? '—'],
+      ['False Negative',         fb.false_negative ?? '—'],
+      ['True Negative',          fb.true_negative  ?? '—'],
+    ];
+    document.getElementById('raw-table').innerHTML = rawRows.map(([k, v]) =>
+      `<tr>
+         <td class="px-4 py-2.5">${k}</td>
+         <td class="px-4 py-2.5 text-right font-mono text-[#0F1629]">${v}</td>
+       </tr>`
+    ).join('');
+  }
+
+  // ── UPDATE UI (MODEL INFO & ARSITEKTUR GAT) ───────────────────────────
+  function updateModelInfoUI(data) {
+      if (!data.model_info) return; // Skip kalau backend gagal nyisipin data ini
+      
+      const mInfo = data.model_info;
+
+      // Update Basic Info
+      document.getElementById('model-version').textContent      = mInfo.version        || '—';
+      document.getElementById('model-last-trained').textContent = mInfo.last_trained   || '—';
+      document.getElementById('model-features').textContent   = mInfo.num_features   || '—';
+      document.getElementById('model-hidden').textContent     = mInfo.hidden_dim     || '—';
+
+      // Update Badge Status
+      const badge = document.getElementById('model-status-badge');
+      badge.textContent = mInfo.status || 'LOADED';
+      badge.className = 'px-2 py-0.5 text-xs rounded-full font-medium border ' + (
+        mInfo.status === 'NOT_LOADED' ? 'bg-[#ef4444]/10 text-[#ef4444] border-[#ef4444]/30' :
+        'bg-[#10b981]/10 text-[#10b981] border-[#10b981]/30'
+      );
+
+      // Update Arsitektur Parameter (Format ribuan pakai toLocaleString)
+      document.getElementById('model-param-total').textContent = (mInfo.total_parameters || 0).toLocaleString('id-ID');
+      document.getElementById('model-param-train').textContent = (mInfo.trainable_parameters || 0).toLocaleString('id-ID');
+      document.getElementById('model-heads').textContent       = mInfo.heads || '—';
+      document.getElementById('model-dropout').textContent     = mInfo.dropout || '—';
+      
+      // Rumus Simpel Drift Score (Simulasi untuk UI jika API belum menghitung secara advanced)
+      // Drift score dihitung dari false rate (makin banyak salah tebak, makin drift)
+      const fb = data.feedback_breakdown || {};
+      const totalReview = (fb.true_positive || 0) + (fb.false_positive || 0) + (fb.false_negative || 0) + (fb.true_negative || 0);
+      let driftScore = 0;
+      if (totalReview > 0) {
+          const falseRate = ((fb.false_positive || 0) + (fb.false_negative || 0)) / totalReview;
+          driftScore = Math.min(falseRate * 1.5, 1); // Pengali biar sensitif
+      }
+      
+      const driftPct   = Math.min(driftScore * 100, 100);
+      const driftColor = driftScore < 0.3 ? '#10b981' : driftScore < 0.6 ? '#f59e0b' : '#ef4444';
+      const driftLabel = driftScore < 0.3 ? 'STABLE' : driftScore < 0.6 ? 'WASPADA' : 'RETRAIN';
+
+      document.getElementById('drift-value').textContent = (driftScore * 100).toFixed(1) + '%';
+      document.getElementById('drift-fill').style.width = driftPct + '%';
+      document.getElementById('drift-fill').style.background = driftColor;
+      document.getElementById('drift-status-label').textContent = driftLabel;
+      document.getElementById('drift-status-label').className = `text-xs font-medium ${driftScore < 0.3 ? 'drift-safe' : driftScore < 0.6 ? 'drift-warn' : 'drift-danger'}`;
+  }
+
+  // ── CHARTS ────────────────────────────────────────────────────────────
+  function renderDistChart(values) {
+    if (distChart) distChart.destroy();
+    distChart = new Chart(document.getElementById('dist-chart').getContext('2d'), {
+      type: 'doughnut',
+      data: {
+        labels: ['FRAUD High', 'FRAUD Medium', 'NON-FRAUD Low'],
+        datasets: [{
+          data: values,
+          backgroundColor: ['rgba(239,68,68,0.8)', 'rgba(245,158,11,0.8)', 'rgba(16,185,129,0.8)'],
+          borderWidth: 0,
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: {
+          legend: { position: 'bottom', labels: { color: '#64748B', font: { family: 'Inter', size: 11 } } }
+        }
+      }
+    });
+  }
+
+  function renderOutcomeChart(values) {
+    if (outcomeChart) outcomeChart.destroy();
+    outcomeChart = new Chart(document.getElementById('outcome-chart').getContext('2d'), {
+      type: 'bar',
+      data: {
+        labels: ['True Positive', 'False Positive', 'False Negative', 'True Negative'],
+        datasets: [{
+          data: values,
+          backgroundColor: [
+            'rgba(16,185,129,0.7)',
+            'rgba(239,68,68,0.7)',
+            'rgba(245,158,11,0.7)',
+            'rgba(99,102,241,0.7)',
+          ],
+          borderRadius: 4,
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { ticks: { color: '#94A3B8', font: { size: 10 } }, grid: { display: false } },
+          y: { ticks: { color: '#94A3B8' }, grid: { color: 'rgba(0,0,0,0.04)' } }
+        }
+      }
+    });
+  }
+
+  // ── RAW COLLAPSIBLE ───────────────────────────────────────────────────
+  function toggleRaw() {
+    rawOpen = !rawOpen;
+    const body    = document.getElementById('raw-body');
+    const chevron = document.getElementById('raw-chevron');
+    body.classList.toggle('open', rawOpen);
+    chevron.style.transform = rawOpen ? 'rotate(180deg)' : 'rotate(0deg)';
+  }
+
+  // ── PRINT ──────────────────────────────────────────────────────────────
+  function printReport() {
+    const printDate = document.getElementById('print-date');
+    const printContent = document.getElementById('print-content');
+
+    printDate.textContent = 'Generated: ' + new Date().toLocaleString('id-ID');
+
+    // Capture current state via data attributes
+    const captureMetrics = [
+      { label: 'Accuracy', value: document.getElementById('val-accuracy').textContent },
+      { label: 'Precision', value: document.getElementById('val-precision').textContent },
+      { label: 'Recall', value: document.getElementById('val-recall').textContent },
+      { label: 'F1 Score', value: document.getElementById('val-f1').textContent },
+      { label: 'Drift Score', value: document.getElementById('drift-value').textContent },
+      { label: 'Model Version', value: document.getElementById('model-version').textContent },
+      { label: 'Total Parameter', value: document.getElementById('model-param-total').textContent },
+    ];
+
+    const tableHTML = `
+      <table style="width:100%; border-collapse:collapse; font-size:12px;">
+        <thead>
+          <tr style="background:#F8FAFC;">
+            <th style="padding:8px 12px; text-align:left; border-bottom:1px solid #E2E8F0;">Metric</th>
+            <th style="padding:8px 12px; text-align:right; border-bottom:1px solid #E2E8F0;">Value</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${captureMetrics.map(([k, v]) => `
+            <tr>
+              <td style="padding:6px 12px; border-bottom:1px solid #F4F6FB;">${k}</td>
+              <td style="padding:6px 12px; text-align:right; font-weight:600;">${v}</td>
+            </tr>`).join('')}
+          <tr>
+            <td style="padding:6px 12px; border-bottom:1px solid #F4F6FB;">True Positive</td>
+            <td style="padding:6px 12px; text-align:right; font-weight:600;">${document.getElementById('cm-tp').textContent}</td>
+          </tr>
+          <tr>
+            <td style="padding:6px 12px; border-bottom:1px solid #F4F6FB;">False Positive</td>
+            <td style="padding:6px 12px; text-align:right; font-weight:600;">${document.getElementById('cm-fp').textContent}</td>
+          </tr>
+          <tr>
+            <td style="padding:6px 12px; border-bottom:1px solid #F4F6FB;">False Negative</td>
+            <td style="padding:6px 12px; text-align:right; font-weight:600;">${document.getElementById('cm-fn').textContent}</td>
+          </tr>
+          <tr>
+            <td style="padding:6px 12px; border-bottom:1px solid #F4F6FB;">True Negative</td>
+            <td style="padding:6px 12px; text-align:right; font-weight:600;">${document.getElementById('cm-tn').textContent}</td>
+          </tr>
+        </tbody>
+      </table>
+    `;
+    printContent.innerHTML = tableHTML;
+
+    // Show print section and trigger print
+    document.getElementById('print-page').style.display = 'block';
+    window.print();
+    setTimeout(() => { document.getElementById('print-page').style.display = 'none'; }, 500);
+  }
+  </script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+python-dotenv
+psycopg2-binary
+python-jose
+prometheus-fastapi-instrumentator
+openai==1.0.0
+torch==2.5.1
+torch-geometric==2.6.1
+fastapi
+uvicorn[standard]
+python-multipart
+neo4j
+scikit-learn==1.6.1
+joblib
+sdv
+slowapi
+reportlab

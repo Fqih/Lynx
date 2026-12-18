@@ -1,0 +1,17 @@
+__pycache__
+*.pyc
+*.pem
+*.pyo
+.venv
+.eggs
+*.egg-info
+.git
+.gitignore
+.env
+*.md
+notebook
+*.ipynb
+.cookiecutters
+.claude
+*.log
+.DS_Store

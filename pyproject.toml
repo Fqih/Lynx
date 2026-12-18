@@ -1,0 +1,40 @@
+[project]
+name = "project"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "ctgan>=0.10.2",
+    "fastapi>=0.136.1",
+    "groq>=1.2.0",
+    "httpx>=0.24.0",
+    "joblib>=1.5.3",
+    "neo4j>=6.2.0",
+    "openai>=1.0.0",
+    "prometheus-fastapi-instrumentator>=7.1.0",
+    "psycopg2-binary>=2.9.12",
+    "pypdf>=6.14.2",
+    "python-dotenv>=1.2.2",
+    "python-jose>=3.5.0",
+    "python-multipart>=0.0.27",
+    "reportlab>=5.0.0",
+    "scikit-learn==1.6.1",
+    "sdv>=1.18.0",
+    "slowapi>=0.1.9",
+    "torch==2.5.1",
+    "torch-geometric==2.6.1",
+    "uvicorn[standard]>=0.46.0",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["notebook"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]
+ignore = ["F841", "E402"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

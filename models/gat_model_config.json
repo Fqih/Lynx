@@ -1,0 +1,1 @@
+{"in_channels": 14, "hidden1": 64, "hidden2": 64, "hidden3": 48, "heads1": 4, "heads2": 2, "out_channels": 2, "dropout": 0.3, "attn_drop": 0.2}

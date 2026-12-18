@@ -1,0 +1,50 @@
+{
+    email admin@example.com
+    admin off
+    log {
+        level INFO
+    }
+}
+
+# ── Lynx API ───────────────────────────────────────────────────────────────────
+lynx.example.com {
+    reverse_proxy lynx-api:8000
+
+    # Security headers
+    header {
+        X-Content-Type-Options nosniff
+        X-Frame-Options DENY
+        X-XSS-Protection "1; mode=block"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src 'self' https://cdn.jsdelivr.net; img-src 'self' data:; connect-src 'self' https://lynx.example.com"
+    }
+
+    # Static files caching
+    @static {
+        path /static/*
+    }
+    handle @static {
+        uri strip_prefix /static
+        file_server {
+            root /app/static
+        }
+        header Cache-Control "public, max-age=3600, immutable"
+    }
+
+    # Prometheus metrics
+    @metrics {
+        path /metrics
+    }
+    handle @metrics {
+        reverse_proxy prometheus:9090
+    }
+}
+
+# ── Prometheus Dashboard ───────────────────────────────────────────────────────
+prometheus.lynx.example.com {
+    reverse_proxy prometheus:9090
+
+    basic_auth {
+        prom_admin {env.PROMETHEUS_AUTH}
+    }
+}

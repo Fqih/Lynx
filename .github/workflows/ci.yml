@@ -1,0 +1,89 @@
+name: CI
+
+on:
+  push:
+    branches: [main, agentic-xai, checkpoint]
+  pull_request:
+    branches: [main, agentic-xai]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install uv
+        run: pip install uv
+
+      - name: Install dependencies
+        run: uv sync --frozen --no-dev
+
+      # The smoke + unit tests need torch & friends but NOT a live DB or
+      # LLM. We mock both in tests/conftest.py. PostgreSQL/Memgraph/DeepSeek
+      # are NOT spun up here — those need a docker-compose workflow (out of
+      # scope for this CI job).
+      - name: Install test dependencies
+        run: |
+          uv pip install pytest pytest-asyncio httpx
+
+      - name: Run tests
+        env:
+          SECRET_KEY: ci-test-secret-key-do-not-use-in-prod
+          COOKIE_SECURE: "false"
+          DEMO_USERNAME: demo
+          DEMO_PASSWORD: demo-pass
+          DASHBOARD_USERNAME: dashboard
+          DASHBOARD_PASSWORD: dashboard-pass
+          POSTGRES_HOST: localhost
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          MEMGRAPH_URI: bolt://localhost:7687
+          MEMGRAPH_USER: test
+          MEMGRAPH_PASSWORD: test
+          DEEPSEEK_API_KEY: sk-test
+        run: uv run pytest tests/ -v --tb=short
+
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install ruff
+        run: pip install ruff
+
+      - name: Run ruff (lint)
+        run: ruff check . --statistics
+
+      - name: Run ruff (format check)
+        run: ruff format --check .
+
+  docker-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Only run on main branch pushes — keeps CI minutes in check.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Verify the Dockerfile builds even though we can't start Postgres /
+      # Memgraph / Prometheus here. Catches base-image regressions early.
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build API image
+        run: docker build -t lynx-api:ci-test -f Dockerfile .

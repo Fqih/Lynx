@@ -1,0 +1,1965 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard | Lynx</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/public/Logo-icon-tab.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; background-color: #F4F6FB; }
+    input::placeholder { color: #94A3B8; }
+
+    /* Side panel */
+    .panel { transition: transform 0.3s ease; }
+    .panel-hidden  { transform: translateX(100%); pointer-events: none; }
+    .panel-visible { transform: translateX(0);    pointer-events: auto; }
+
+    /* Nav active */
+    .nav-active { color: #6366f1 !important; border-bottom: 2px solid #6366f1; }
+
+    /* Notif tab active */
+    .notif-tab-active { color: #6366f1; border-bottom: 2px solid #6366f1; }
+
+    /* Risk badges */
+    .badge-high   { background: rgba(239,68,68,.1);   color: #ef4444; border: 1px solid rgba(239,68,68,.25); }
+    .badge-medium { background: rgba(245,158,11,.1);  color: #f59e0b; border: 1px solid rgba(245,158,11,.25); }
+    .badge-low    { background: rgba(16,185,129,.1);  color: #10b981; border: 1px solid rgba(16,185,129,.25); }
+    .badge-null   { background: rgba(100,116,139,.1); color: #64748b; border: 1px solid rgba(100,116,139,.25); }
+
+    /* Prediction badges */
+    .pred-fraud     { background: rgba(239,68,68,.1);  color: #ef4444; border: 1px solid rgba(239,68,68,.25); }
+    .pred-nonfraud  { background: rgba(16,185,129,.1); color: #10b981; border: 1px solid rgba(16,185,129,.25); }
+    .pred-pending   { background: rgba(100,116,139,.1); color: #64748b; border: 1px solid rgba(100,116,139,.25); }
+
+    /* Spinner */
+    .spinner {
+      border: 3px solid rgba(0,0,0,0.08);
+      border-top-color: #6366f1;
+      border-radius: 50%;
+      width: 32px; height: 32px;
+      animation: spin 0.7s linear infinite;
+      margin: 0 auto;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Shimmer */
+    .shimmer {
+      background: linear-gradient(90deg, #F8FAFC 25%, #EFF2F8 50%, #F8FAFC 75%);
+      background-size: 400% 100%;
+      animation: shimmer 1.4s infinite;
+    }
+    @keyframes shimmer { 0%{background-position:100% 0} 100%{background-position:-100% 0} }
+
+    /* Table row hover */
+    tr.tx-row:hover { background: #F8FAFC; cursor: pointer; }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #F4F6FB; }
+    ::-webkit-scrollbar-thumb { background: #E2E8F0; border-radius: 3px; }
+
+          </style>
+</head>
+<body class="min-h-screen bg-[#F4F6FB] text-[#0F1629]">
+
+  <!-- ── NAVBAR ─────────────────────────────────────────────────────────── -->
+  <nav class="bg-white border-b border-[#E2E8F0] sticky top-0 z-40 h-16 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 h-full flex items-center gap-6">
+
+      <!-- Logo -->
+      <div class="flex items-center gap-2 shrink-0">
+        <img src="/static/public/LOGO-ONLY.png" alt="Lynx" class="h-10 w-auto" />
+        <span class="font-bold text-lg tracking-tight text-[#0F1629]">Lynx</span>
+        <span class="px-2 py-0.5 text-xs rounded-full bg-[#10b981]/10 text-[#10b981] border border-[#10b981]/30 font-medium">Analyst</span>
+      </div>
+
+      <!-- Nav links -->
+      <div class="flex gap-1">
+        <button id="nav-overview" onclick="showPage('overview')"
+                class="nav-btn px-4 py-1.5 text-sm text-[#64748B] hover:text-[#0F1629] hover:bg-[#F8FAFC] transition rounded-t-lg nav-active">
+          Overview
+        </button>
+        <button id="nav-history" onclick="showPage('history')"
+                class="nav-btn px-4 py-1.5 text-sm text-[#64748B] hover:text-[#0F1629] hover:bg-[#F8FAFC] transition rounded-t-lg">
+          Riwayat Transaksi
+        </button>
+        <a href="/monitoring"
+           class="px-4 py-1.5 text-sm text-[#64748B] hover:text-[#0F1629] hover:bg-[#F8FAFC] transition rounded-t-lg">
+          Monitoring
+        </a>
+        <a href="/audit"
+           class="px-4 py-1.5 text-sm text-[#64748B] hover:text-[#0F1629] hover:bg-[#F8FAFC] transition rounded-t-lg">
+          Audit
+        </a>
+      </div>
+
+      <!-- Right side -->
+      <div class="ml-auto flex items-center gap-3">
+
+        <!-- Bell -->
+        <div class="relative">
+          <button id="notif-btn" onclick="toggleNotifDropdown()"
+                  class="relative p-2 text-[#64748B] hover:text-[#0F1629] hover:bg-[#F8FAFC] rounded-lg transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                    d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+            </svg>
+            <span id="notif-badge"
+                  class="absolute -top-0.5 -right-0.5 w-4 h-4 bg-[#ef4444] text-white text-[10px] font-bold rounded-full flex items-center justify-center hidden">0</span>
+          </button>
+
+          <!-- Dropdown -->
+          <div id="notif-dropdown"
+               class="hidden absolute right-0 mt-2 w-96 bg-white border border-[#E2E8F0] rounded-xl shadow-xl z-50 overflow-hidden">
+            <div class="flex border-b border-[#E2E8F0]">
+              <button id="notif-tab-active" onclick="switchNotifTab('active')"
+                      class="notif-tab flex-1 py-2.5 text-xs font-medium text-[#64748B] hover:text-[#0F1629] transition notif-tab-active">
+                Active
+              </button>
+              <button id="notif-tab-resolved" onclick="switchNotifTab('resolved')"
+                      class="notif-tab flex-1 py-2.5 text-xs font-medium text-[#64748B] hover:text-[#0F1629] transition">
+                Resolved
+              </button>
+            </div>
+            <div id="notif-list" class="max-h-72 overflow-y-auto divide-y divide-[#E2E8F0]"></div>
+          </div>
+        </div>
+
+        <button id="logout-btn"
+                class="text-sm text-[#64748B] hover:text-[#0F1629] px-3 py-1.5 hover:bg-[#F8FAFC] rounded-lg transition">
+          Logout
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- ── MAIN ───────────────────────────────────────────────────────────── -->
+  <div class="max-w-7xl mx-auto px-4 py-8">
+
+    <!-- ══ OVERVIEW ══════════════════════════════════════════════════════ -->
+    <div id="page-overview" class="page-content">
+
+      <div class="mb-6">
+        <h1 class="text-xl font-semibold text-[#0F1629] tracking-tight">Overview</h1>
+        <p class="text-[#64748B] text-sm mt-1">Ringkasan aktivitas deteksi fraud.</p>
+      </div>
+
+      <!-- Summary cards -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+        <!-- Total Transaksi -->
+        <div class="bg-white border border-[#E2E8F0] rounded-xl p-5 flex items-start gap-4 shadow-sm">
+          <div class="w-10 h-10 rounded-lg bg-[#6366f1]/10 flex items-center justify-center shrink-0">
+            <svg class="w-5 h-5 text-[#6366f1]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
+            </svg>
+          </div>
+          <div>
+            <p class="text-xs uppercase tracking-widest text-[#94A3B8] mb-1">Total Transaksi</p>
+            <p id="card-total" class="text-2xl font-bold text-[#0F1629]">—</p>
+          </div>
+        </div>
+        <!-- Total Fraud -->
+        <div class="bg-white border border-[#E2E8F0] rounded-xl p-5 flex items-start gap-4 shadow-sm">
+          <div class="w-10 h-10 rounded-lg bg-[#ef4444]/10 flex items-center justify-center shrink-0">
+            <svg class="w-5 h-5 text-[#ef4444]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+            </svg>
+          </div>
+          <div>
+            <p class="text-xs uppercase tracking-widest text-[#94A3B8] mb-1">Total Fraud</p>
+            <p id="card-fraud" class="text-2xl font-bold text-[#ef4444]">—</p>
+          </div>
+        </div>
+        <!-- Medium Risk -->
+        <div class="bg-white border border-[#E2E8F0] rounded-xl p-5 flex items-start gap-4 shadow-sm">
+          <div class="w-10 h-10 rounded-lg bg-[#f59e0b]/10 flex items-center justify-center shrink-0">
+            <svg class="w-5 h-5 text-[#f59e0b]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+            </svg>
+          </div>
+          <div>
+            <p class="text-xs uppercase tracking-widest text-[#94A3B8] mb-1">Medium Risk</p>
+            <p id="card-medium" class="text-2xl font-bold text-[#f59e0b]">—</p>
+          </div>
+        </div>
+        <!-- Pending Review -->
+        <div class="bg-white border border-[#E2E8F0] rounded-xl p-5 flex items-start gap-4 shadow-sm">
+          <div class="w-10 h-10 rounded-lg bg-[#6366f1]/10 flex items-center justify-center shrink-0">
+            <svg class="w-5 h-5 text-[#6366f1]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+            </svg>
+          </div>
+          <div>
+            <p class="text-xs uppercase tracking-widest text-[#94A3B8] mb-1">Pending Review</p>
+            <p id="card-pending" class="text-2xl font-bold text-[#6366f1]">—</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Charts -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+        <div class="bg-white border border-[#E2E8F0] rounded-xl p-5 shadow-sm">
+          <h3 class="text-sm font-semibold text-[#0F1629] mb-4">Fraud vs Non-Fraud (7 Hari)</h3>
+          <div style="height:260px;position:relative">
+            <canvas id="fraud-chart" style="width:100%;height:100%;display:block"></canvas>
+          </div>
+        </div>
+        <div class="bg-white border border-[#E2E8F0] rounded-xl p-5 shadow-sm">
+          <h3 class="text-sm font-semibold text-[#0F1629] mb-4">Distribusi Risk Level</h3>
+          <div style="height:260px;position:relative">
+            <canvas id="risk-chart" style="width:100%;height:100%;display:block"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Top Users & Merchants Summary -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+
+        <!-- Top Users Card -->
+        <div class="bg-white border border-[#E2E8F0] rounded-xl p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-sm font-semibold text-[#0F1629]">Top Users paling fraud</h3>
+            <span id="user-card-count" class="text-xs text-[#94A3B8]">—</span>
+          </div>
+          <div id="user-summary-list" class="space-y-3" style="max-height:400px;overflow-y:auto">
+            <div class="text-xs text-[#94A3B8] text-center py-4">Memuat...</div>
+          </div>
+        </div>
+
+        <!-- Top Merchants Card -->
+        <div class="bg-white border border-[#E2E8F0] rounded-xl p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-sm font-semibold text-[#0F1629]">Top Merchants paling fraud</h3>
+            <span id="merch-card-count" class="text-xs text-[#94A3B8]">—</span>
+          </div>
+          <div id="merchant-summary-list" class="space-y-3" style="max-height:400px;overflow-y:auto">
+            <div class="text-xs text-[#94A3B8] text-center py-4">Memuat...</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- D3 Graph -->
+      <div class="bg-white border border-[#E2E8F0] rounded-xl p-5 shadow-sm">
+        <div class="flex items-center justify-between mb-1">
+          <h3 class="text-sm font-semibold text-[#0F1629]">Graf Interaksi User &amp; Merchant</h3>
+        </div>
+
+        <!-- Graph mode filter -->
+        <div class="flex items-center gap-3 mb-4 flex-wrap">
+          <div class="flex gap-1 bg-[#F4F6FB] rounded-lg p-1">
+            <button id="graph-mode-user" class="px-3 py-1.5 text-xs font-medium rounded-md transition"
+                    onclick="setGraphMode('user')">User</button>
+            <button id="graph-mode-merchant" class="px-3 py-1.5 text-xs font-medium rounded-md transition"
+                    onclick="setGraphMode('merchant')">Merchant</button>
+            <button id="graph-mode-full" class="px-3 py-1.5 text-xs font-medium rounded-md transition"
+                    onclick="setGraphMode('full')" style="background:#6366f1;color:#fff">Full Graph</button>
+          </div>
+
+          <!-- Status filter: FRAUD only / OK only / Semua -->
+          <div class="flex items-center gap-1.5">
+            <label for="graph-filter-status" class="text-xs text-[#64748B]">Status:</label>
+            <select id="graph-filter-status"
+                    onchange="applyGraphFilters()"
+                    class="text-xs border border-[#E2E8F0] rounded-md px-2 py-1 bg-white text-[#0F1629] focus:outline-none focus:ring-2 focus:ring-[#6366f1]/30">
+              <option value="all">Semua</option>
+              <option value="fraud">FRAUD only</option>
+              <option value="ok">OK only</option>
+            </select>
+          </div>
+
+          <!-- Risk level filter: Low / Medium / High / Semua -->
+          <div class="flex items-center gap-1.5">
+            <label for="graph-filter-risk" class="text-xs text-[#64748B]">Risk:</label>
+            <select id="graph-filter-risk"
+                    onchange="applyGraphFilters()"
+                    class="text-xs border border-[#E2E8F0] rounded-md px-2 py-1 bg-white text-[#0F1629] focus:outline-none focus:ring-2 focus:ring-[#6366f1]/30">
+              <option value="all">Semua</option>
+              <option value="high">High</option>
+              <option value="medium">Medium</option>
+              <option value="low">Low</option>
+            </select>
+          </div>
+
+          <!-- Query-level filter: minimum fraud rate (%) -->
+          <div class="flex items-center gap-1.5">
+            <label for="graph-filter-minrate" class="text-xs text-[#64748B]">Min fraud%:</label>
+            <input id="graph-filter-minrate"
+                   type="range" min="0" max="100" step="5" value="0"
+                   oninput="document.getElementById('graph-filter-minrate-val').textContent=this.value+'%'; document.getElementById('graph-filter-minrate').dataset.dirty='1'"
+                   onchange="loadGraph()"
+                   class="w-20 h-1.5 accent-[#6366f1]">
+            <span id="graph-filter-minrate-val" class="text-xs font-mono text-[#0F1629] w-9">0%</span>
+          </div>
+
+          <!-- Query-level filter: minimum transaction count -->
+          <div class="flex items-center gap-1.5">
+            <label for="graph-filter-mintx" class="text-xs text-[#64748B]">Min tx:</label>
+            <input id="graph-filter-mintx"
+                   type="number" min="1" max="1000" value="1"
+                   oninput="this.dataset.dirty='1'"
+                   onchange="loadGraph()"
+                   class="w-14 text-xs border border-[#E2E8F0] rounded-md px-2 py-1 bg-white text-[#0F1629] focus:outline-none focus:ring-2 focus:ring-[#6366f1]/30">
+          </div>
+
+          <!-- Top N nodes (server-side LIMIT, capped at 100 by backend) -->
+          <div class="flex items-center gap-1.5">
+            <label for="graph-filter-limit" class="text-xs text-[#64748B]">Top N:</label>
+            <select id="graph-filter-limit"
+                    onchange="loadGraph()"
+                    class="text-xs border border-[#E2E8F0] rounded-md px-2 py-1 bg-white text-[#0F1629] focus:outline-none focus:ring-2 focus:ring-[#6366f1]/30">
+              <option value="5">5</option>
+              <option value="10" selected>10</option>
+              <option value="15">15</option>
+              <option value="20">20</option>
+              <option value="30">30</option>
+              <option value="50">50</option>
+              <option value="100">100</option>
+              <option value="all">Semua (max 100)</option>
+            </select>
+          </div>
+
+          <!-- User search: focus the graph on a single user + their merchants -->
+          <div class="flex items-center gap-1.5">
+            <label for="graph-filter-user" class="text-xs text-[#64748B]">User ID:</label>
+            <input id="graph-filter-user"
+                   type="text"
+                   inputmode="numeric"
+                   placeholder="e.g. 210205"
+                   class="w-24 text-xs border border-[#E2E8F0] rounded-md px-2 py-1 bg-white text-[#0F1629] focus:outline-none focus:ring-2 focus:ring-[#6366f1]/30"
+                   onkeydown="if(event.key==='Enter'){event.preventDefault();loadGraph();}">
+            <button onclick="loadGraph()"
+                    title="Tampilkan graf untuk user ini"
+                    class="text-xs text-[#6366f1] hover:underline">Cari</button>
+            <button onclick="clearUserFilter()"
+                    title="Reset pencarian user"
+                    class="text-xs text-[#64748B] hover:text-[#6366f1]">×</button>
+          </div>
+
+          <!-- Time-of-day filter: limiting the underlying transactions to an hour window -->
+          <div class="flex items-center gap-1.5">
+            <label for="graph-filter-hour-min" class="text-xs text-[#64748B]">Jam:</label>
+            <select id="graph-filter-hour-min"
+                    onchange="document.getElementById('graph-filter-hour-min').dataset.dirty='1';loadGraph()"
+                    class="text-xs border border-[#E2E8F0] rounded-md px-1 py-1 bg-white text-[#0F1629] focus:outline-none focus:ring-2 focus:ring-[#6366f1]/30">
+              <option value="0" selected>00</option>
+              <option value="6">06</option>
+              <option value="9">09</option>
+              <option value="12">12</option>
+              <option value="15">15</option>
+              <option value="18">18</option>
+              <option value="21">21</option>
+            </select>
+            <span class="text-xs text-[#64748B]">–</span>
+            <select id="graph-filter-hour-max"
+                    onchange="document.getElementById('graph-filter-hour-max').dataset.dirty='1';loadGraph()"
+                    class="text-xs border border-[#E2E8F0] rounded-md px-1 py-1 bg-white text-[#0F1629] focus:outline-none focus:ring-2 focus:ring-[#6366f1]/30">
+              <option value="6">06</option>
+              <option value="9">09</option>
+              <option value="12">12</option>
+              <option value="15">15</option>
+              <option value="18">18</option>
+              <option value="21">21</option>
+              <option value="23" selected>23</option>
+            </select>
+          </div>
+
+          <!-- Reset filters button -->
+          <button onclick="resetGraphFilters()"
+                  class="text-xs text-[#64748B] hover:text-[#6366f1] underline transition">
+            Reset
+          </button>
+
+          <!-- Filter result counter -->
+          <span id="graph-filter-count" class="text-xs text-[#94A3B8] ml-auto"></span>
+
+          <p class="text-xs text-[#94A3B8] hidden md:block">Ukuran node = fraud rate</p>
+        </div>
+
+        <div id="d3-graph" class="w-full rounded-lg bg-[#F8FAFC] overflow-hidden" style="height:380px"></div>
+        <div class="mt-3 flex items-center gap-5 text-xs text-[#64748B]">
+          <span class="flex items-center gap-1.5">
+            <span class="w-3 h-3 rounded-full bg-[#6366f1] inline-block"></span>User
+          </span>
+          <span class="flex items-center gap-1.5">
+            <span class="w-3 h-3 rounded-full bg-[#f59e0b] inline-block"></span>Merchant
+          </span>
+        </div>
+
+        <!-- Sync tools — used right after a Memgraph container restart when
+             the graph is 0 nodes. One-click rebuild from Postgres (the
+             source of truth) or the reverse. Calls /api/admin/sync-status
+             to show live counts so the user can decide which side is empty. -->
+        <div class="mt-4 pt-4 border-t border-[#E2E8F0]">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-xs font-semibold text-[#0F1629] uppercase tracking-wider">
+              Sinkronisasi Database
+            </h3>
+            <button onclick="refreshSyncStatus()"
+                    title="Refresh status sinkronisasi"
+                    class="text-xs text-[#64748B] hover:text-[#6366f1] transition">
+              ↻ Status
+            </button>
+          </div>
+          <div id="sync-status-line"
+               class="text-xs text-[#64748B] mb-3 font-mono">
+            Memuat status sinkronisasi…
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="sync-to-mg-btn"
+                    onclick="triggerSyncToMemgraph()"
+                    disabled
+                    class="text-xs px-3 py-1.5 rounded-md bg-[#6366f1] text-white hover:bg-[#4f46e5] disabled:bg-[#E2E8F0] disabled:text-[#94A3B8] disabled:cursor-not-allowed transition">
+              Sync PG → Memgraph
+            </button>
+            <button id="sync-from-mg-btn"
+                    onclick="triggerSyncFromMemgraph()"
+                    disabled
+                    class="text-xs px-3 py-1.5 rounded-md bg-white border border-[#6366f1] text-[#6366f1] hover:bg-[#6366f1]/10 disabled:border-[#E2E8F0] disabled:text-[#94A3B8] disabled:cursor-not-allowed transition">
+              Sync Memgraph → PG
+            </button>
+            <button id="trace-cache-clear-btn"
+                    onclick="triggerTraceCacheClear()"
+                    title="Drop the per-user Memgraph trace cache (force fresh reads)"
+                    class="text-xs px-3 py-1.5 rounded-md bg-white border border-[#E2E8F0] text-[#64748B] hover:bg-[#F8FAFC] hover:border-[#94A3B8] transition">
+              Clear Trace Cache
+            </button>
+          </div>
+          <div id="sync-result-line"
+               class="text-xs text-[#64748B] mt-2 hidden"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ HISTORY ════════════════════════════════════════════════════════ -->
+    <div id="page-history" class="page-content hidden">
+      <div class="flex items-center justify-between mb-6">
+        <div>
+          <h1 class="text-xl font-semibold text-[#0F1629] tracking-tight">Riwayat Transaksi</h1>
+          <p class="text-[#64748B] text-sm mt-1">Semua transaksi yang masuk ke sistem.</p>
+        </div>
+        <button onclick="loadHistory()"
+                class="text-sm text-[#6366f1] hover:text-[#4f46e5] px-3 py-1.5 rounded-lg hover:bg-[#6366f1]/10 transition">
+          Refresh
+        </button>
+      </div>
+
+      <div class="bg-white border border-[#E2E8F0] rounded-xl overflow-hidden shadow-sm">
+        <table class="w-full text-sm">
+          <thead>
+            <tr class="bg-[#F8FAFC] border-b border-[#E2E8F0]">
+              <th class="px-4 py-3 text-left text-xs uppercase tracking-widest text-[#94A3B8]">ID</th>
+              <th class="px-4 py-3 text-left text-xs uppercase tracking-widest text-[#94A3B8]">User</th>
+              <th class="px-4 py-3 text-left text-xs uppercase tracking-widest text-[#94A3B8]">Merchant</th>
+              <th class="px-4 py-3 text-left text-xs uppercase tracking-widest text-[#94A3B8]">Risk</th>
+              <th class="px-4 py-3 text-left text-xs uppercase tracking-widest text-[#94A3B8]">Prediksi</th>
+              <th class="px-4 py-3 text-left text-xs uppercase tracking-widest text-[#94A3B8]">Confidence</th>
+              <th class="px-4 py-3 text-left text-xs uppercase tracking-widest text-[#94A3B8]">Waktu</th>
+              <th class="px-4 py-3 text-left text-xs uppercase tracking-widest text-[#94A3B8]">Status</th>
+            </tr>
+          </thead>
+          <tbody id="history-table-body" class="divide-y divide-[#E2E8F0]">
+            <tr><td colspan="8" class="px-4 py-10 text-center text-[#94A3B8]">Memuat data...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div><!-- /main -->
+
+  <!-- ── SIDE PANEL (centered modal) ─────────────────────────────────────── -->
+  <div id="side-panel"
+       class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
+
+    <!-- Overlay -->
+    <div id="panel-overlay" onclick="closePanel()"
+         class="absolute inset-0 bg-black/40 backdrop-blur-sm"></div>
+
+    <!-- Modal: responsive width — 95vw mobile → 80vw desktop → capped 1100px -->
+    <div class="relative bg-white rounded-2xl shadow-2xl w-full
+                max-w-[95vw] sm:max-w-[90vw] md:max-w-[85vw] lg:max-w-[80vw] xl:max-w-[1100px]
+                max-h-[90vh] overflow-y-auto z-10">
+
+      <!-- Panel header -->
+      <div class="sticky top-0 bg-white border-b border-[#E2E8F0] px-6 py-4 flex items-center justify-between z-10 rounded-t-2xl">
+        <h3 class="font-semibold text-[#0F1629]">Detail Transaksi</h3>
+        <button onclick="closePanel()"
+                class="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-[#F8FAFC] text-[#64748B] hover:text-[#0F1629] transition text-xl">
+          &times;
+        </button>
+      </div>
+
+      <!-- Panel body -->
+      <div class="px-6 py-5 space-y-5">
+
+        <!-- Tx data -->
+        <div>
+          <h4 class="text-xs uppercase tracking-widest text-[#94A3B8] mb-3">Informasi Transaksi</h4>
+          <div id="panel-tx-data"
+               class="bg-[#F8FAFC] rounded-lg p-4 text-sm space-y-2 text-[#64748B]"></div>
+        </div>
+
+      <!-- Analyze button -->
+      <button id="analyze-btn" onclick="runAnalysis()"
+              class="w-full py-3 bg-[#6366f1] hover:bg-[#4f46e5] text-white font-semibold rounded-xl transition shadow-lg shadow-[#6366f1]/20 flex items-center justify-center gap-2">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.348.348a3.003 3.003 0 01-.767.767l-.348.348z"/>
+        </svg>
+        Jelaskan
+      </button>
+
+      <!-- Loading (manual click — POST /analyze in flight) -->
+      <div id="analysis-loading" class="hidden flex flex-col items-center gap-3 py-8">
+        <div class="spinner"></div>
+        <p class="text-[#64748B] text-sm">Memproses inferensi GAT + LLM...</p>
+        <p class="text-[#94A3B8] text-xs">Ini mungkin memakan 10–30 detik</p>
+      </div>
+
+      <!-- Pending (server-side auto-inference is running in the background
+           BackgroundTasks hook triggered by POST /submit. We poll every 3s
+           and re-render once prediction_label + ai_explanation land.
+           After ~30s of inactivity we fall back to the manual button so
+           the user can still trigger an analysis if the BG task failed.) -->
+      <div id="analysis-pending" class="hidden flex flex-col items-center gap-3 py-8">
+        <div class="spinner"></div>
+        <p class="text-[#64748B] text-sm">Inferensi otomatis sedang berjalan...</p>
+        <p class="text-[#94A3B8] text-xs">Halaman ini akan refresh otomatis begitu hasil siap (10–30 detik).</p>
+      </div>
+
+      <!-- Results -->
+      <div id="analysis-result" class="hidden space-y-5">
+
+        <!-- Risk + confidence -->
+        <div class="bg-[#F8FAFC] rounded-xl p-4 flex items-center gap-4">
+          <span id="result-risk-badge" class="px-3 py-1.5 rounded-full text-sm font-bold"></span>
+          <div>
+            <p class="text-xs text-[#94A3B8]">Confidence Score</p>
+            <p id="result-confidence" class="text-xl font-bold text-[#0F1629]">—</p>
+          </div>
+        </div>
+
+        <!-- LLM -->
+        <div>
+          <h4 class="text-xs uppercase tracking-widest text-[#94A3B8] mb-2">Laporan AI</h4>
+          <div id="result-explanation"
+               class="bg-[#F8FAFC] rounded-lg p-4 text-sm text-[#64748B] leading-relaxed"></div>
+        </div>
+
+        <!-- Saliency + Attention: 2 kolom di desktop, stack di mobile -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+
+          <!-- Saliency chart: tinggi tetap responsif -->
+          <div>
+            <h4 class="text-xs uppercase tracking-widest text-[#94A3B8] mb-2">Feature Importance (Saliency Map)</h4>
+            <div class="bg-[#F8FAFC] rounded-lg p-4">
+              <!-- Tinggi canvas explicit: 260 mobile → 300 sm → 320 lg+. Pair dengan maintainAspectRatio:false di Chart.js. -->
+              <canvas id="saliency-chart" class="w-full h-[260px] sm:h-[300px] lg:h-[320px]"></canvas>
+            </div>
+          </div>
+
+          <!-- Attention weights: scroll kalau > tinggi viewport -->
+          <div>
+            <h4 class="text-xs uppercase tracking-widest text-[#94A3B8] mb-2">Attention Weights</h4>
+            <div class="bg-[#F8FAFC] rounded-lg overflow-hidden">
+              <div class="max-h-[260px] sm:max-h-[300px] lg:max-h-[320px] overflow-y-auto">
+                <table class="w-full text-sm">
+                  <thead class="sticky top-0 bg-[#F8FAFC]">
+                    <tr class="border-b border-[#E2E8F0]">
+                      <th class="px-4 py-2 text-left text-xs text-[#94A3B8]">User</th>
+                      <th class="px-4 py-2 text-right text-xs text-[#94A3B8]">Skor</th>
+                    </tr>
+                  </thead>
+                  <tbody id="attention-table" class="divide-y divide-[#E2E8F0] text-[#64748B]"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- ACC / REJECT -->
+        <div id="review-actions" class="hidden flex gap-3 pt-2">
+          <button onclick="submitReview('approved')"
+                  class="flex-1 py-3 bg-[#10b981] hover:bg-[#059669] text-white font-bold rounded-xl transition">
+            ACC
+          </button>
+          <button onclick="submitReview('rejected')"
+                  class="flex-1 py-3 border border-[#ef4444] text-[#ef4444] hover:bg-[#ef4444]/10 font-bold rounded-xl transition">
+            REJECT
+          </button>
+        </div>
+
+      </div><!-- /analysis-result -->
+    </div>
+  </div><!-- /modal -->
+
+  <!-- ── NODE DETAIL PANEL (graph click → recent transactions) ───────────── -->
+  <div id="node-panel"
+       class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
+
+    <div id="node-panel-overlay" onclick="closeNodePanel()"
+         class="absolute inset-0 bg-black/40 backdrop-blur-sm"></div>
+
+    <div class="relative bg-white rounded-2xl shadow-2xl w-full
+                max-w-[95vw] sm:max-w-[90vw] md:max-w-[85vw] lg:max-w-[700px]
+                max-h-[90vh] overflow-y-auto z-10">
+
+      <div class="sticky top-0 bg-white border-b border-[#E2E8F0] px-6 py-4 flex items-center justify-between z-10 rounded-t-2xl">
+        <div>
+          <h3 id="node-panel-title" class="font-semibold text-[#0F1629]">Detail Node</h3>
+          <p id="node-panel-subtitle" class="text-xs text-[#94A3B8] mt-0.5"></p>
+        </div>
+        <button onclick="closeNodePanel()"
+                class="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-[#F8FAFC] text-[#64748B] hover:text-[#0F1629] transition text-xl">
+          &times;
+        </button>
+      </div>
+
+      <div class="px-6 py-5 space-y-4">
+        <div id="node-panel-body"
+             class="text-sm text-[#64748B]">
+          <div class="text-sm text-[#94A3B8] py-4 text-center">Memuat…</div>
+        </div>
+      </div>
+    </div>
+  </div><!-- /node-panel -->
+
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <script>
+  // STATE
+  let currentLogId  = null;
+  let currentPage   = 'overview';
+  let notifTab      = 'active';
+  let unreadList    = [];
+  let resolvedList  = [];
+  let fraudChart    = null;
+  let riskChart     = null;
+  let saliencyChart = null;
+  let currentGraphMode = 'full'; // 'user', 'merchant', 'full'
+
+  // Cache last graph payload so filter changes don't re-hit the API.
+  let lastGraphPayload = null;
+
+  // Filter state for the interaction graph (Status + Risk).
+  const graphFilters = {
+    status: 'all',  // 'all' | 'fraud' | 'ok'
+    risk:   'all',  // 'all' | 'high' | 'medium' | 'low'
+  };
+
+  // Map a fraud_rate (0..1) to a risk bucket. Mirrors backend `_get_risk_level`.
+  function riskLevelOf(fraudRate) {
+    const r = Number(fraudRate) || 0;
+    if (r >= 0.5) return 'high';
+    if (r >= 0.2) return 'medium';
+    return 'low';
+  }
+
+  // Decide whether a single node passes the current filters.
+  function nodePassesFilters(node) {
+    // Status: merchants are neutral (not fraud/ok), always pass status filter.
+    if (node.type !== 'merchant') {
+      const isFraud = (Number(node.fraud_rate) || 0) > 0;
+      if (graphFilters.status === 'fraud' && !isFraud) return false;
+      if (graphFilters.status === 'ok' && isFraud) return false;
+    }
+
+    // Risk level — applies to every node including merchants.
+    const bucket = riskLevelOf(node.fraud_rate);
+    if (graphFilters.risk !== 'all' && bucket !== graphFilters.risk) return false;
+
+    return true;
+  }
+
+  // Sync dropdowns → state, then re-render from cached payload.
+  function applyGraphFilters() {
+    const statusEl = document.getElementById('graph-filter-status');
+    const riskEl   = document.getElementById('graph-filter-risk');
+    if (statusEl) graphFilters.status = statusEl.value;
+    if (riskEl)   graphFilters.risk   = riskEl.value;
+    if (lastGraphPayload) {
+      renderD3GraphFromData(lastGraphPayload);
+    }
+  }
+
+  // Reset all graph filters (both client-side and query-level) to defaults.
+  function resetGraphFilters() {
+    const statusEl = document.getElementById('graph-filter-status');
+    const riskEl   = document.getElementById('graph-filter-risk');
+    const minRateEl = document.getElementById('graph-filter-minrate');
+    const minRateVal = document.getElementById('graph-filter-minrate-val');
+    const minTxEl  = document.getElementById('graph-filter-mintx');
+    const limitEl  = document.getElementById('graph-filter-limit');
+    const userEl   = document.getElementById('graph-filter-user');
+    const hourMinEl = document.getElementById('graph-filter-hour-min');
+    const hourMaxEl = document.getElementById('graph-filter-hour-max');
+    if (statusEl) statusEl.value = 'all';
+    if (riskEl)   riskEl.value   = 'all';
+    if (minRateEl) {
+      minRateEl.value = '0';
+      if (minRateVal) minRateVal.textContent = '0%';
+    }
+    if (minTxEl) minTxEl.value = '1';
+    if (limitEl) limitEl.value = '10';
+    if (userEl)  userEl.value  = '';
+    if (hourMinEl) hourMinEl.value = '0';
+    if (hourMaxEl) hourMaxEl.value = '23';
+
+    graphFilters.status = 'all';
+    graphFilters.risk   = 'all';
+    loadGraph();
+  }
+
+  function clearUserFilter() {
+    const userEl = document.getElementById('graph-filter-user');
+    if (userEl) userEl.value = '';
+    loadGraph();
+  }
+
+  // ── Memgraph ↔ Postgres sync tools ────────────────────────────────────────
+  // Right after a Memgraph container restart the graph is empty. The
+  // operator used to SSH into the VPS and run scripts/populate_memgraph.py
+  // by hand. These handlers let them trigger the same reconciliation from
+  // the dashboard. The button enabled-state is driven by
+  // refreshSyncStatus() — sync-to-mg is only enabled when log_current has
+  // rows; sync-from-mg only when Memgraph has rows.
+
+  let _syncInFlight = false;
+
+  async function refreshSyncStatus() {
+    const line = document.getElementById('sync-status-line');
+    const toBtn = document.getElementById('sync-to-mg-btn');
+    const fromBtn = document.getElementById('sync-from-mg-btn');
+    if (!line || !toBtn || !fromBtn) return;
+    try {
+      const res = await fetch('/api/admin/sync-status', { credentials: 'include' });
+      if (!res.ok) {
+        line.textContent = `Gagal membaca status (${res.status})`;
+        return;
+      }
+      const s = await res.json();
+      const mgNodes  = s.memgraph_nodes  === null ? '—' : s.memgraph_nodes.toLocaleString('id-ID');
+      const mgEdges  = s.memgraph_edges  === null ? '—' : s.memgraph_edges.toLocaleString('id-ID');
+      const lcRows   = s.log_current_rows === null ? '—' : s.log_current_rows.toLocaleString('id-ID');
+      line.textContent =
+        `Memgraph: ${mgNodes} nodes / ${mgEdges} edges · ` +
+        `log_current: ${lcRows} rows · source: ${s.direction || 'unknown'}`;
+      // Enable the direction that has source rows.
+      toBtn.disabled   = !(s.log_current_rows && s.log_current_rows > 0) || _syncInFlight;
+      fromBtn.disabled = !(s.memgraph_edges   && s.memgraph_edges   > 0) || _syncInFlight;
+    } catch (e) {
+      line.textContent = `Error: ${e.message || e}`;
+    }
+  }
+
+  async function _runSync(endpoint, label) {
+    if (_syncInFlight) return;
+    const resultLine = document.getElementById('sync-result-line');
+    const toBtn   = document.getElementById('sync-to-mg-btn');
+    const fromBtn = document.getElementById('sync-from-mg-btn');
+    _syncInFlight = true;
+    if (toBtn)   toBtn.disabled   = true;
+    if (fromBtn) fromBtn.disabled = true;
+    if (resultLine) {
+      resultLine.classList.remove('hidden', 'text-[#10b981]', 'text-[#ef4444]');
+      resultLine.classList.add('text-[#64748B]');
+      resultLine.textContent = `⏳ ${label} sedang berjalan…`;
+    }
+    try {
+      // max_rows is a query param on the routes (not a JSON body field).
+      // Use the route's max cap (1_000_000) so the click drains everything
+      // in one shot — exactly what the operator wants after a Memgraph
+      // container reset.
+      const url = `${endpoint}?max_rows=1000000`;
+      const res = await fetch(url, {
+        method: 'POST',
+        credentials: 'include',
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.detail || `HTTP ${res.status}`);
+      if (resultLine) {
+        resultLine.classList.remove('text-[#64748B]');
+        resultLine.classList.add('text-[#10b981]');
+        resultLine.textContent =
+          `✓ ${label} selesai: +${body.rows_written_to_memgraph ?? body.rows_rebuilt ?? 0} baris`;
+      }
+      // Refresh the dashboard data so the new graph appears immediately.
+      await refreshSyncStatus();
+      loadGraph();
+    } catch (e) {
+      if (resultLine) {
+        resultLine.classList.remove('text-[#64748B]');
+        resultLine.classList.add('text-[#ef4444]');
+        resultLine.textContent = `✗ ${label} gagal: ${e.message || e}`;
+      }
+    } finally {
+      _syncInFlight = false;
+      await refreshSyncStatus();
+    }
+  }
+
+  function triggerSyncToMemgraph() {
+    if (!confirm('Sync seluruh log_current ke Memgraph? Bisa beberapa menit untuk graph besar.')) return;
+    _runSync('/api/admin/sync-to-memgraph', 'Sync PG → Memgraph');
+  }
+
+  function triggerSyncFromMemgraph() {
+    if (!confirm('Bangun ulang log_current dari Memgraph? Akan insert semua TRANSACTION edge ke Postgres.')) return;
+    _runSync('/api/admin/sync-from-memgraph', 'Sync Memgraph → PG');
+  }
+
+  async function triggerTraceCacheClear() {
+    try {
+      const res = await fetch('/api/admin/trace-cache/clear', {
+        method: 'POST', credentials: 'include',
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.detail || `HTTP ${res.status}`);
+      const resultLine = document.getElementById('sync-result-line');
+      if (resultLine) {
+        resultLine.classList.remove('hidden', 'text-[#ef4444]', 'text-[#64748B]');
+        resultLine.classList.add('text-[#10b981]');
+        resultLine.textContent = `✓ Trace cache dibersihkan (${body.cleared ?? 0} entry)`;
+      }
+    } catch (e) {
+      alert(`Gagal clear trace cache: ${e.message || e}`);
+    }
+  }
+
+  // Strip edges that reference a filtered-out node, then re-render.
+  function buildFilteredGraph(graph) {
+    const nodes = (graph.nodes || []).filter(nodePassesFilters);
+    const nodeById = new Set(nodes.map(n => n.id));
+    const edges = (graph.edges || []).filter(e => nodeById.has(e.from) && nodeById.has(e.to));
+
+    // Update the "X of Y nodes" counter in the toolbar.
+    const counter = document.getElementById('graph-filter-count');
+    if (counter) {
+      const total = (graph.nodes || []).length;
+      const shown = nodes.length;
+      counter.textContent = (shown === total)
+        ? `${total} node`
+        : `${shown} / ${total} node`;
+    }
+
+    return { ...graph, nodes, edges };
+  }
+
+  
+  // ── INIT ──────────────────────────────────────────────────────────────
+  document.addEventListener('DOMContentLoaded', () => {
+    loadOverview();
+    loadDashboard();
+    loadNotifications();
+    loadHistory();
+    // Memgraph↔Postgres sync status — refresh on load and once a minute so
+    // the operator can see the live node count without leaving the page.
+    refreshSyncStatus();
+    setInterval(() => {
+      loadNotifications();
+      if (currentPage === 'history') loadHistory();
+      refreshSyncStatus();
+    }, 30000);
+  });
+
+  document.getElementById('logout-btn').addEventListener('click', async () => {
+    await fetch('/api/auth/logout', { credentials: 'include' });
+    window.location.href = '/';
+  });
+
+  // ── NAVIGATION ────────────────────────────────────────────────────────
+  function showPage(page) {
+    currentPage = page;
+    document.querySelectorAll('.page-content').forEach(el => el.classList.add('hidden'));
+    document.getElementById(`page-${page}`).classList.remove('hidden');
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('nav-active'));
+    document.getElementById(`nav-${page}`).classList.add('nav-active');
+    if (page === 'history')  loadHistory();
+    if (page === 'overview') { loadOverview(); loadDashboard(); }
+  }
+
+  // ── OVERVIEW ──────────────────────────────────────────────────────────
+  async function loadOverview() {
+    try {
+      const res = await fetch('/api/stats/overview', { credentials: 'include' });
+      if (!res.ok) throw new Error(res.status);
+      const data = await res.json();
+      document.getElementById('card-total').textContent   = data.total_tx    ?? 0;
+      document.getElementById('card-fraud').textContent   = data.total_fraud  ?? 0;
+      document.getElementById('card-medium').textContent  = data.total_medium ?? 0;
+      document.getElementById('card-pending').textContent = data.total_pending ?? 0;
+      renderFraudChart(data);
+      renderRiskChart(data);
+    } catch (e) {
+      console.error('[Overview]', e);
+      ['card-total','card-fraud','card-medium','card-pending'].forEach(id => {
+        document.getElementById(id).textContent = '—';
+      });
+    }
+  }
+
+  // ── UNIFIED DASHBOARD LOADER ───────────────────────────────
+  function loadDashboard() {
+    loadUserSummary();
+    loadMerchantSummary();
+    loadGraph();
+  }
+
+  
+  function renderFraudChart(data) {
+    try {
+      const el = document.getElementById('fraud-chart');
+      if (!el) return;
+      const cd = data.chart_data || [];
+      const days     = cd.map(d => String(d.day).slice(5));
+      const fraud    = cd.map(d => d.fraud);
+      const nonFraud = cd.map(d => d.non_fraud);
+      if (fraudChart) fraudChart.destroy();
+      fraudChart = new Chart(el, {
+        type: 'bar',
+        data: {
+          labels: days,
+          datasets: [
+            { label: 'Fraud',     data: fraud,    backgroundColor: 'rgba(239,68,68,0.7)',  borderRadius: 4 },
+            { label: 'Non-Fraud', data: nonFraud, backgroundColor: 'rgba(99,102,241,0.7)', borderRadius: 4 },
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: '#64748B', font: { family: 'Inter' } } } },
+          scales: {
+            x: { ticks: { color: '#94A3B8' }, grid: { color: 'rgba(0,0,0,0.04)' } },
+            y: { ticks: { color: '#94A3B8' }, grid: { color: 'rgba(0,0,0,0.04)' } }
+          }
+        }
+      });
+    } catch (e) { console.error('[FraudChart]', e); }
+  }
+
+  function renderRiskChart(data) {
+    try {
+      const el = document.getElementById('risk-chart');
+      if (!el) return;
+      if (riskChart) riskChart.destroy();
+      riskChart = new Chart(el, {
+        type: 'doughnut',
+        data: {
+          labels: ['Fraud', 'Non-Fraud'],
+          datasets: [{
+            data: [data.total_fraud || 0, data.total_non_fraud || 0],
+            backgroundColor: ['rgba(239,68,68,0.8)', 'rgba(99,102,241,0.8)'],
+            borderWidth: 0,
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'bottom', labels: { color: '#64748B', font: { family: 'Inter' } } }
+          }
+        }
+      });
+    } catch (e) { console.error('[RiskChart]', e); }
+  }
+
+  // ── GRAPH MODE ─────────────────────────────────────────────
+  function setGraphMode(mode) {
+    currentGraphMode = mode;
+    document.querySelectorAll('[id^="graph-mode-"]').forEach(b => {
+      b.style.background = '';
+      b.style.color = '';
+    });
+    const btn = document.getElementById(`graph-mode-${mode}`);
+    btn.style.background = '#6366f1';
+    btn.style.color = '#fff';
+    loadGraph();
+  }
+
+  async function loadGraph() {
+    const container = document.getElementById('d3-graph');
+    // Only show loading if graph area is empty (not on re-render)
+    const hasSvg = container.querySelector('svg');
+    if (!hasSvg) {
+      container.innerHTML = '<div class="flex items-center justify-center h-full text-[#94A3B8] text-sm">Memuat graph...</div>';
+    }
+
+    // Build the query string. Query-level filters go to Memgraph,
+    // client-side filters (status, risk bucket) are applied in JS.
+    const limitEl   = document.getElementById('graph-filter-limit');
+    const minRateEl = document.getElementById('graph-filter-minrate');
+    const minTxEl   = document.getElementById('graph-filter-mintx');
+    const userEl    = document.getElementById('graph-filter-user');
+    const hourMinEl = document.getElementById('graph-filter-hour-min');
+    const hourMaxEl = document.getElementById('graph-filter-hour-max');
+    // "all" maps to the backend cap (100 in get_fraud_graph)
+    const rawLimit = limitEl ? limitEl.value : '10';
+    const limit    = rawLimit === 'all' ? 100 : Number(rawLimit);
+    const minRate = minRateEl ? Number(minRateEl.value) / 100 : 0;
+    const minTx   = minTxEl   ? Math.max(1, Number(minTxEl.value) || 1) : 1;
+    const hourMin = hourMinEl ? Number(hourMinEl.value) : 0;
+    const hourMax = hourMaxEl ? Number(hourMaxEl.value) : 23;
+
+    // User search: if a user_id is provided, route to /graph/filter which
+    // returns the user's ego-network (with Postgres fallback if Memgraph empty).
+    const userIdStr = userEl ? userEl.value.trim() : '';
+    const userId = userIdStr && /^\d+$/.test(userIdStr) ? Number(userIdStr) : null;
+
+    let url;
+    if (userId !== null) {
+      const params = new URLSearchParams({ type: 'user', user_id: String(userId) });
+      url = `/api/stats/graph/filter?${params}`;
+    } else {
+      const params = new URLSearchParams({
+        limit: String(limit),
+        min_fraud_rate: String(minRate),
+        min_tx_count:   String(minTx),
+        hour_min:       String(hourMin),
+        hour_max:       String(hourMax),
+      });
+      if (currentGraphMode !== 'full') params.set('type', currentGraphMode);
+      url = `/api/stats/fraud-graph?${params}`;
+    }
+
+    try {
+      const res = await fetch(url, { credentials: 'include' });
+      if (!res.ok) throw new Error('API error');
+      const graph = await res.json();
+      lastGraphPayload = graph;
+      renderD3GraphFromData(graph);
+    } catch (e) {
+      if (!container.querySelector('svg')) {
+        container.innerHTML = '<div class="flex items-center justify-center h-full text-[#ef4444] text-sm">Gagal memuat graph.</div>';
+      }
+      console.error('[Graph]', e);
+    }
+  }
+
+  function renderD3GraphFromData(graph) {
+    const container = document.getElementById('d3-graph');
+    container.innerHTML = '';
+
+    // Apply status + risk filters before computing layout.
+    const filtered = buildFilteredGraph(graph);
+    const nodes = filtered.nodes;
+    const edges = filtered.edges;
+
+    if (!nodes.length) {
+      const counter = document.getElementById('graph-filter-count');
+      if (counter) {
+        const total = (graph.nodes || []).length;
+        counter.textContent = total ? `0 / ${total} node` : '0 node';
+      }
+      container.innerHTML = '<div class="flex items-center justify-center h-full text-[#94A3B8] text-sm">Tidak ada node yang lolos filter.</div>';
+      return;
+    }
+
+    const W = container.clientWidth || 700;
+    const H = container.clientHeight || 380;
+    if (W < 10 || H < 10) return;
+
+    const nodeById = Object.fromEntries(nodes.map(n => [n.id, n]));
+    const validEdges = edges.filter(e => nodeById[e.from] && nodeById[e.to]);
+
+    if (!validEdges.length) {
+      container.innerHTML = '<div class="flex items-center justify-center h-full text-[#94A3B8] text-sm">Belum ada relasi antar node.</div>';
+      return;
+    }
+
+    // ── Same approach as transaction.html renderZoomGraph ──────────────────
+    const svgEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svgEl.setAttribute('width', W);
+    svgEl.setAttribute('height', H);
+    svgEl.style.display = 'block';
+    container.appendChild(svgEl);
+
+    const svg = d3.select(svgEl);
+    const g = svg.append('g');
+
+    // Zoom/pan
+    const zoom = d3.zoom().scaleExtent([0.2, 4])
+      .filter(ev => !ev.target.closest('circle, text'))
+      .on('zoom', ev => g.attr('transform', ev.transform));
+    svg.call(zoom).style('cursor', 'grab');
+
+    // Arrow markers
+    const defs = svg.append('defs');
+    defs.append('marker').attr('id', 'arr-fraud').attr('viewBox', '0 -5 10 10')
+      .attr('refX', 18).attr('refY', 0).attr('markerWidth', 5).attr('markerHeight', 5).attr('orient', 'auto')
+      .append('path').attr('d', 'M0,-5L10,0L0,5').attr('fill', '#ef4444');
+    defs.append('marker').attr('id', 'arr-normal').attr('viewBox', '0 -5 10 10')
+      .attr('refX', 18).attr('refY', 0).attr('markerWidth', 4).attr('markerHeight', 4).attr('orient', 'auto')
+      .append('path').attr('d', 'M0,-5L10,0L0,5').attr('fill', '#6366f1');
+
+    const maxRate = Math.max(...nodes.map(n => n.fraud_rate || 0), 0.01);
+    const sizeScale = d3.scaleLinear().domain([0, maxRate]).range([6, 18]);
+
+    const nodeColor = d => {
+      if (d.type === 'merchant') return '#10b981';
+      return (d.fraud_rate || 0) > 0 ? '#ef4444' : '#6366f1';
+    };
+
+    // Clear stale x/y from previous render / API, give random start positions
+    nodes.forEach(n => {
+      n.x = Math.random() * (W - 60) + 30;
+      n.y = Math.random() * (H - 60) + 30;
+      n.vx = 0; n.vy = 0; n.index = undefined;
+    });
+
+    // Pre-build link objects using node IDs (let D3 resolve references)
+    const links = validEdges.map(e => ({
+      source: e.from,
+      target: e.to,
+      data: e,
+    }));
+
+    const maxWeight = Math.max(...validEdges.map(e => e.weight || 1), 1);
+    const edgeW = d3.scaleLinear().domain([1, maxWeight]).range([1.5, 6]);
+
+    // Reset all node positions before simulation
+    nodes.forEach(n => {
+      n.x = W / 2 + (Math.random() - 0.5) * W * 0.6;
+      n.y = H / 2 + (Math.random() - 0.5) * H * 0.6;
+      n.vx = 0; n.vy = 0;
+      if (n.index !== undefined) n.index = undefined;
+    });
+
+    const simulation = d3.forceSimulation(nodes)
+      .force('link', d3.forceLink(links).id(d => d.id).distance(150).strength(0.8))
+      .force('center', d3.forceCenter(W / 2, H / 2).strength(0.05))
+      .force('charge', d3.forceManyBody().strength(-400).distanceMin(40).distanceMax(350))
+      .force('collide', d3.forceCollide(d => sizeScale(d.fraud_rate || 0) + 18))
+      .alpha(1.0)
+      .alphaDecay(0.015);
+
+    const link = g.append('g').selectAll('line').data(links).join('line')
+      .attr('stroke', d => (d.data && d.data.is_fraud ? '#ef4444' : '#6366f1'))
+      .attr('stroke-opacity', 0.65)
+      .attr('stroke-width', d => edgeW(d.data && d.data.weight || 1))
+      .attr('marker-end', d => (d.data && d.data.is_fraud ? 'url(#arr-fraud)' : 'url(#arr-normal)'));
+
+    const node = g.append('g').selectAll('circle').data(nodes).join('circle')
+      .attr('r', d => sizeScale(d.fraud_rate || 0))
+      .attr('fill', nodeColor).attr('fill-opacity', 0.92).attr('stroke', '#FFFFFF').attr('stroke-width', 2)
+      .style('cursor', 'grab')
+      .call(d3.drag()
+        .on('start', (ev, d) => { if (!ev.active) simulation.alphaTarget(0.3).restart(); d.fx = d.x; d.fy = d.y; })
+        .on('drag', (ev, d) => { d.fx = ev.x; d.fy = ev.y; })
+        .on('end', (ev, d) => { if (!ev.active) { simulation.alphaTarget(0); d.fx = null; d.fy = null; } }))
+      .on('mouseover', function(event, d) { d3.select(this).attr('stroke', '#0F1629').attr('stroke-width', 3); showGraphTooltip(event, d); })
+      .on('mouseout', function(event, d) { d3.select(this).attr('stroke', '#FFFFFF').attr('stroke-width', 2); hideGraphTooltip(); })
+      .on('click', (event, d) => { event.stopPropagation(); openNodeDetail(d); });
+
+    // Edge labels (midpoint of each edge)
+    const edgeLabel = g.append('g').selectAll('text').data(links).join('text')
+      .text(d => d.data && d.data.is_fraud ? 'FRAUD' : 'OK')
+      .attr('font-size', '7px')
+      .attr('fill', d => d.data && d.data.is_fraud ? '#ef4444' : '#6366f1')
+      .attr('font-weight', '600')
+      .attr('text-anchor', 'middle')
+      .attr('pointer-events', 'none')
+      .attr('opacity', 0.85);
+
+    // Node labels (below node)
+    const nodeLabel = g.append('g').selectAll('text').data(nodes).join('text')
+      .text(d => d.label || d.id)
+      .attr('font-size', '8px').attr('fill', '#475569').attr('font-weight', '500')
+      .attr('text-anchor', 'middle')
+      .attr('dy', d => (sizeScale(d.fraud_rate || 0) + 12))
+      .attr('pointer-events', 'none');
+
+    simulation.on('tick', () => {
+      link
+        .attr('x1', d => (d.source.x || 0)).attr('y1', d => (d.source.y || 0))
+        .attr('x2', d => (d.target.x || 0)).attr('y2', d => (d.target.y || 0));
+      node
+        .attr('cx', d => (d.x || 0)).attr('cy', d => (d.y || 0));
+      edgeLabel
+        .attr('x', d => ((d.source.x || 0) + (d.target.x || 0)) / 2)
+        .attr('y', d => ((d.source.y || 0) + (d.target.y || 0)) / 2);
+      nodeLabel
+        .attr('x', d => (d.x || 0))
+        .attr('y', d => (d.y || 0));
+    });
+
+  }
+
+function showGraphTooltip(event, d) {
+    let tip = document.getElementById('graph-tooltip');
+    if (!tip) {
+      tip = document.createElement('div');
+      tip.id = 'graph-tooltip';
+      tip.style.cssText = 'position:fixed;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:8px;padding:8px 12px;font-size:12px;color:#0F1629;pointer-events:none;z-index:9999;box-shadow:0 4px 12px rgba(0,0,0,0.1);max-width:240px';
+      document.body.appendChild(tip);
+    }
+    const rate = ((d.fraud_rate || 0) >= 1
+      ? (d.fraud_rate || 0)
+      : (d.fraud_rate || 0) * 100).toFixed(1);
+    const txCount = (d.tx_count != null) ? d.tx_count : '—';
+    const fraudCount = (d.fraud_count != null) ? d.fraud_count : '—';
+    tip.innerHTML =
+      `<strong>${escHtml(d.label || d.id)}</strong><br/>` +
+      `Tipe: ${escHtml(d.type)}<br/>` +
+      `Fraud Rate: ${rate}%<br/>` +
+      `Transaksi: ${escHtml(String(txCount))}<br/>` +
+      `Fraud: ${escHtml(String(fraudCount))}` +
+      `<div style="margin-top:6px;font-size:10px;color:#94A3B8">Klik untuk detail</div>`;
+    tip.style.left = (event.clientX + 12) + 'px';
+    tip.style.top = (event.clientY - 10) + 'px';
+    tip.style.display = 'block';
+  }
+
+  function hideGraphTooltip() {
+    const tip = document.getElementById('graph-tooltip');
+    if (tip) tip.style.display = 'none';
+  }
+
+  // ── USER SUMMARY CARD ──────────────────────────────────────
+  async function loadUserSummary() {
+    const container = document.getElementById('user-summary-list');
+    const countEl = document.getElementById('user-card-count');
+    if (!container.textContent.trim() || container.textContent.trim() === 'Memuat...') {
+      container.innerHTML = '<div class="text-xs text-[#94A3B8] text-center py-4">Memuat...</div>';
+    }
+    try {
+      const url = `/api/stats/user-summary?limit=10`;
+      const res = await fetch(url, { credentials: 'include' });
+      if (!res.ok) throw new Error(res.status);
+      const users = await res.json();
+      if (!users.length) {
+        container.innerHTML = '<div class="text-xs text-[#94A3B8] text-center py-4">Tidak ada data.</div>';
+        countEl.textContent = '0';
+        return;
+      }
+      countEl.textContent = `${users.length} user${users.length > 1 ? 's' : ''} ditampilkan`;
+      container.innerHTML = users.map(u => {
+        const rateColor = u.fraud_rate > 0.5 ? '#ef4444' : u.fraud_rate > 0.2 ? '#f59e0b' : '#10b981';
+        return `<div class="bg-[#F8FAFC] rounded-lg p-3 cursor-pointer hover:bg-[#EEF2FF] transition"
+                     onclick="selectUser(${u.user_id})">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-sm font-semibold text-[#0F1629]">User_${escHtml(String(u.user_id))}</span>
+            <span class="text-xs font-bold" style="color:${rateColor}">${u.fraud_rate != null ? ((u.fraud_rate > 1 ? u.fraud_rate : u.fraud_rate * 100)).toFixed(1) : '0.0'}% fraud</span>
+          </div>
+          <div class="text-xs text-[#94A3B8] mb-2">${u.tx_count || 0} transaksi total</div>
+          <div class="space-y-1.5">
+            ${(u.top_merchants || []).slice(0, 5).map(m => {
+              const mColor = m.fraud_rate > 0.3 ? '#ef4444' : m.fraud_rate > 0.05 ? '#f59e0b' : '#10b981';
+              return `<div class="flex items-center justify-between text-xs">
+                <span class="text-[#64748B] truncate mr-2" title="${m.name}">${(m.name||'').substring(0,18)}</span>
+                <span class="text-[#94A3B8] shrink-0">${m.count || 0}x</span>
+                <span class="shrink-0 font-medium" style="color:${mColor}">${(m.fraud_rate > 1 ? m.fraud_rate : m.fraud_rate * 100).toFixed(0)}%</span>
+              </div>`;
+            }).join('')}
+          </div>
+        </div>`;
+      }).join('');
+    } catch (e) {
+      container.innerHTML = '<div class="text-xs text-[#ef4444] text-center py-4">Gagal memuat data.</div>';
+      console.error('[UserSummary]', e);
+    }
+  }
+
+  // ── MERCHANT SUMMARY CARD ───────────────────────────────────
+  async function loadMerchantSummary() {
+    const container = document.getElementById('merchant-summary-list');
+    const countEl = document.getElementById('merch-card-count');
+    if (!container.textContent.trim() || container.textContent.trim() === 'Memuat...') {
+      container.innerHTML = '<div class="text-xs text-[#94A3B8] text-center py-4">Memuat...</div>';
+    }
+    try {
+      const url = `/api/stats/merchant-summary?limit=10`;
+      const res = await fetch(url, { credentials: 'include' });
+      if (!res.ok) throw new Error(res.status);
+      const merchants = await res.json();
+      if (!merchants.length) {
+        container.innerHTML = '<div class="text-xs text-[#94A3B8] text-center py-4">Tidak ada data.</div>';
+        countEl.textContent = '0';
+        return;
+      }
+      countEl.textContent = `${merchants.length} merchant${merchants.length > 1 ? 's' : ''} ditampilkan`;
+      container.innerHTML = merchants.map(m => {
+        const rateColor = m.fraud_rate > 0.5 ? '#ef4444' : m.fraud_rate > 0.2 ? '#f59e0b' : '#10b981';
+        return `<div class="bg-[#F8FAFC] rounded-lg p-3 cursor-pointer hover:bg-[#EEF2FF] transition"
+                     onclick="selectMerch('${escHtml(m.merchant_name)}')">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-sm font-semibold text-[#0F1629] truncate" title="${m.merchant_name}">${(m.merchant_name||'').substring(0,18)}</span>
+            <span class="text-xs font-bold shrink-0 ml-2" style="color:${rateColor}">${(m.fraud_rate > 1 ? m.fraud_rate : m.fraud_rate * 100).toFixed(1)}% fraud</span>
+          </div>
+          <div class="space-y-1.5">
+            ${(m.top_users || []).slice(0, 5).map(u => {
+              const uColor = u.fraud_rate > 0.3 ? '#ef4444' : u.fraud_rate > 0.05 ? '#f59e0b' : '#10b981';
+              return `<div class="flex items-center justify-between text-xs">
+                <span class="text-[#64748B] shrink-0">User_${u.user_id}</span>
+                <span class="text-[#94A3B8] shrink-0">${u.count || 0}x</span>
+                <span class="shrink-0 font-medium" style="color:${uColor}">${(u.fraud_rate > 1 ? u.fraud_rate : u.fraud_rate * 100).toFixed(0)}%</span>
+              </div>`;
+            }).join('')}
+          </div>
+        </div>`;
+      }).join('');
+    } catch (e) {
+      container.innerHTML = '<div class="text-xs text-[#ef4444] text-center py-4">Gagal memuat data.</div>';
+      console.error('[MerchantSummary]', e);
+    }
+  }
+
+  // ── HISTORY ───────────────────────────────────────────────────────────
+  async function loadHistory() {
+    const tbody = document.getElementById('history-table-body');
+    try {
+      const res = await fetch('/api/transactions/all', { credentials: 'include' });
+      if (!res.ok) throw new Error(res.status);
+      const payload = await res.json();
+      const txs = payload.rows || [];
+      if (!txs.length) {
+        tbody.innerHTML = '<tr><td colspan="8" class="px-4 py-10 text-center text-[#94A3B8]">Belum ada transaksi.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = txs.map(tx => {
+        const riskBadge = tx.risk_level
+          ? `<span class="px-2 py-0.5 rounded-full text-xs font-medium badge-${tx.risk_level}">${tx.risk_level.toUpperCase()}</span>`
+          : `<span class="px-2 py-0.5 rounded-full text-xs font-medium badge-null">—</span>`;
+        const predBadge = tx.prediction_label === 'FRAUD'
+          ? `<span class="px-2 py-0.5 rounded-full text-xs font-medium pred-fraud">FRAUD</span>`
+          : tx.prediction_label === 'NON-FRAUD'
+          ? `<span class="px-2 py-0.5 rounded-full text-xs font-medium pred-nonfraud">NON-FRAUD</span>`
+          : `<span class="px-2 py-0.5 rounded-full text-xs font-medium pred-pending">Belum diproses</span>`;
+        const conf = tx.confidence_score != null
+          ? `<div class="flex items-center gap-2">
+               <div class="w-16 h-1.5 rounded-full bg-[#E2E8F0] overflow-hidden">
+                 <div class="h-full rounded-full ${tx.risk_level === 'high' ? 'bg-[#ef4444]' : tx.risk_level === 'medium' ? 'bg-[#f59e0b]' : 'bg-[#10b981]'}"
+                      style="width:${(tx.confidence_score*100).toFixed(0)}%"></div>
+               </div>
+               <span class="text-xs">${(tx.confidence_score*100).toFixed(1)}%</span>
+             </div>`
+          : '—';
+        const statusBadge = tx.review_status === 'approved'
+          ? `<span class="px-2 py-0.5 rounded-full text-xs bg-[#10b981]/10 text-[#10b981]">approved</span>`
+          : tx.review_status === 'rejected'
+          ? `<span class="px-2 py-0.5 rounded-full text-xs bg-[#ef4444]/10 text-[#ef4444]">rejected</span>`
+          : `<span class="px-2 py-0.5 rounded-full text-xs bg-[#64748b]/10 text-[#64748b]">pending</span>`;
+        const dt = tx.detected_at ? new Date(tx.detected_at).toLocaleString('id-ID') : '—';
+        return `<tr class="tx-row border-b border-[#E2E8F0] transition" onclick="openPanel(${tx.log_id})">
+          <td class="px-4 py-3 font-mono text-[#6366f1] text-xs">#${tx.log_id}</td>
+          <td class="px-4 py-3 text-[#64748B]">${tx.user_id}</td>
+          <td class="px-4 py-3 max-w-[120px] truncate text-[#64748B] text-xs">${escHtml(tx.merchant_name || '—')}</td>
+          <td class="px-4 py-3">${riskBadge}</td>
+          <td class="px-4 py-3">${predBadge}</td>
+          <td class="px-4 py-3">${conf}</td>
+          <td class="px-4 py-3 text-xs text-[#94A3B8]">${dt}</td>
+          <td class="px-4 py-3">${statusBadge}</td>
+        </tr>`;
+      }).join('');
+    } catch (e) {
+      console.error('[History]', e);
+      tbody.innerHTML = '<tr><td colspan="8" class="px-4 py-10 text-center text-[#ef4444]">Gagal memuat data.</td></tr>';
+    }
+  }
+
+  // ── NOTIFICATIONS ─────────────────────────────────────────────────────
+  async function loadNotifications() {
+    try {
+      const res = await fetch('/api/transactions/unread', { credentials: 'include' });
+      if (!res.ok) return;
+      unreadList = await res.json();
+      const badge = document.getElementById('notif-badge');
+      if (unreadList.length > 0) {
+        badge.textContent = unreadList.length;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+      renderNotifList();
+    } catch (e) { console.error('[Notif]', e); }
+  }
+
+  function toggleNotifDropdown() {
+    document.getElementById('notif-dropdown').classList.toggle('hidden');
+  }
+
+  function switchNotifTab(tab) {
+    notifTab = tab;
+    document.querySelectorAll('.notif-tab').forEach(t => t.classList.remove('notif-tab-active'));
+    document.getElementById(`notif-tab-${tab}`).classList.add('notif-tab-active');
+    renderNotifList();
+  }
+
+  function renderNotifList() {
+    const list  = document.getElementById('notif-list');
+    const items = notifTab === 'active' ? unreadList : resolvedList;
+    if (!items.length) {
+      list.innerHTML = '<div class="px-4 py-6 text-center text-[#94A3B8] text-sm">Tidak ada data.</div>';
+      return;
+    }
+    list.innerHTML = items.map(tx => {
+      const borderColor = tx.risk_level === 'high' ? '#ef4444' : tx.risk_level === 'medium' ? '#f59e0b' : '#10b981';
+      return `<div class="px-4 py-3 hover:bg-[#F8FAFC] cursor-pointer transition border-l-2"
+                   style="border-left-color:${borderColor}"
+                   onclick="openPanel(${tx.log_id}); toggleNotifDropdown();">
+        <div class="text-sm text-[#0F1629] font-medium">User ${tx.user_id} → ${escHtml(tx.merchant_name || '—')}</div>
+        <div class="text-xs text-[#64748B] mt-0.5">
+          ${tx.prediction_label || 'Pending'} · ${tx.risk_level || '—'} ·
+          ${tx.confidence_score != null ? (tx.confidence_score*100).toFixed(1)+'%' : '—'}
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  // ── SIDE PANEL ────────────────────────────────────────────────────────
+  function openPanel(logId) {
+    currentLogId = logId;
+    document.getElementById('side-panel').classList.remove('hidden');
+    document.getElementById('analysis-loading').classList.add('hidden');
+    document.getElementById('analysis-result').classList.add('hidden');
+    document.getElementById('analyze-btn').classList.remove('hidden');
+    document.getElementById('review-actions').classList.add('hidden');
+    loadPanelData(logId);
+  }
+
+  function closePanel() {
+    document.getElementById('side-panel').classList.add('hidden');
+  }
+
+  // ── NODE DETAIL (graph click) ─────────────────────────────────────
+  async function openNodeDetail(d) {
+    const panel = document.getElementById('node-panel');
+    const titleEl = document.getElementById('node-panel-title');
+    const subtitleEl = document.getElementById('node-panel-subtitle');
+    const bodyEl = document.getElementById('node-panel-body');
+    titleEl.textContent = d.label || d.id;
+    const rate = ((d.fraud_rate || 0) >= 1
+      ? (d.fraud_rate || 0)
+      : (d.fraud_rate || 0) * 100).toFixed(1);
+    subtitleEl.innerHTML =
+      `<span class="font-medium">${escHtml(d.type)}</span> · ` +
+      `<span style="color:${rate > 50 ? '#ef4444' : rate > 20 ? '#f59e0b' : '#10b981'}">` +
+      `${rate}% fraud rate</span>` +
+      (d.tx_count != null ? ` · ${d.tx_count} transaksi` : '');
+    bodyEl.innerHTML =
+      '<div class="text-sm text-[#94A3B8] py-4 text-center">Memuat…</div>';
+    panel.classList.remove('hidden');
+    try {
+      const res = await fetch(`/api/stats/node-detail/${encodeURIComponent(d.id)}?limit=20`,
+        { credentials: 'include' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      if (data.error) throw new Error(data.error);
+      renderNodePanel(bodyEl, data);
+    } catch (e) {
+      bodyEl.innerHTML =
+        `<div class="text-sm text-[#ef4444] py-4 text-center">` +
+        `Gagal memuat detail: ${escHtml(e.message || String(e))}</div>`;
+    }
+  }
+
+  function closeNodePanel() {
+    document.getElementById('node-panel').classList.add('hidden');
+  }
+
+  function renderNodePanel(bodyEl, data) {
+    const rows = (data && data.recent_transactions) || [];
+    const heading = data.type === 'user'
+      ? `Recent transactions for User ${escHtml(String(data.user_id))}`
+      : `Recent transactions for Merchant ${escHtml(data.merchant_name || '')}`;
+    if (!rows.length) {
+      bodyEl.innerHTML =
+        `<p class="text-sm text-[#0F1629] font-medium mb-3">${heading}</p>` +
+        `<div class="text-sm text-[#94A3B8] py-4 text-center">Tidak ada transaksi.</div>`;
+      return;
+    }
+    const fmtAmount = (n) => {
+      if (n == null) return '—';
+      try { return '$' + Number(n).toFixed(2); } catch { return '—'; }
+    };
+    const fmtTime = (ts) => {
+      if (!ts) return '—';
+      try { return new Date(ts).toLocaleString('id-ID', { hour12: false }); }
+      catch { return String(ts); }
+    };
+    bodyEl.innerHTML =
+      `<p class="text-sm text-[#0F1629] font-medium mb-3">${heading}</p>` +
+      `<div class="overflow-hidden rounded-lg border border-[#E2E8F0]">` +
+        `<table class="w-full text-sm">` +
+          `<thead class="bg-[#F8FAFC]">` +
+            `<tr class="border-b border-[#E2E8F0]">` +
+              `<th class="px-3 py-2 text-left text-xs font-medium text-[#94A3B8]">Waktu</th>` +
+              (data.type === 'user'
+                ? `<th class="px-3 py-2 text-left text-xs font-medium text-[#94A3B8]">Merchant</th>`
+                : `<th class="px-3 py-2 text-left text-xs font-medium text-[#94A3B8]">User</th>`) +
+              `<th class="px-3 py-2 text-right text-xs font-medium text-[#94A3B8]">Amount</th>` +
+              `<th class="px-3 py-2 text-center text-xs font-medium text-[#94A3B8]">Status</th>` +
+            `</tr>` +
+          `</thead>` +
+          `<tbody class="divide-y divide-[#E2E8F0] text-[#0F1629]">` +
+            rows.map(r => {
+              const fraud = (r.prediction_label === 'FRAUD' || r.review_status === 'rejected' || r.is_fraud === true || r.is_fraud === 1);
+              const counterparty = data.type === 'user' ? r.merchant_name : r.user_id;
+              const badge = fraud
+                ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#ef4444]/10 text-[#ef4444] border border-[#ef4444]/30">FRAUD</span>`
+                : `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#10b981]/10 text-[#10b981] border border-[#10b981]/30">OK</span>`;
+              return `<tr>` +
+                `<td class="px-3 py-2 text-xs text-[#64748B]">${escHtml(fmtTime(r.timestamp))}</td>` +
+                `<td class="px-3 py-2 text-xs">${escHtml(String(counterparty ?? '—'))}</td>` +
+                `<td class="px-3 py-2 text-xs text-right font-medium">${escHtml(fmtAmount(r.amount))}</td>` +
+                `<td class="px-3 py-2 text-center">${badge}</td>` +
+              `</tr>`;
+            }).join('') +
+          `</tbody>` +
+        `</table>` +
+      `</div>`;
+  }
+
+  async function loadPanelData(logId) {
+    try {
+      const res = await fetch(`/api/transactions/${logId}`, { credentials: 'include' });
+      if (!res.ok) return;
+      const data = await res.json();
+
+      // Sync: update review_status in local table state so table stays consistent
+      const idx = unreadList.findIndex(tx => tx.log_id === logId);
+      if (idx !== -1) unreadList[idx] = { ...unreadList[idx], ...data };
+
+      const fields = [
+        ['Log ID', data.log_id], ['User ID', data.user_id],
+        ['Merchant', data.merchant_name], ['Hour', data.hour],
+        ['MCC', data.mcc], ['ZIP', data.zip],
+        ['Amount (log)', data.amount_log?.toFixed(4)],
+        ['Online', data.is_online ? 'Ya' : 'Tidak'],
+        ['Use Chip', data.use_chip ? 'Ya' : 'Tidak'],
+        ['Swipe', data.is_swipe ? 'Ya' : 'Tidak'],
+        ['Has Error', data.has_error ? 'Ya' : 'Tidak'],
+        ['Tx Count User', data.user_tx_count],
+        ['User Fraud Rate', data.user_fraud_rate != null ? `${(data.user_fraud_rate * 100).toFixed(1)}%` : '—'],
+        ['Merchant Fraud Rate', data.merchant_fraud_rate != null ? `${(data.merchant_fraud_rate * 100).toFixed(1)}%` : '—'],
+      ];
+      document.getElementById('panel-tx-data').innerHTML = fields.map(([k, v]) =>
+        `<div class="flex justify-between py-0.5">
+           <span class="text-[#94A3B8]">${k}</span>
+           <span class="text-[#0F1629] font-medium">${v ?? '—'}</span>
+         </div>`
+      ).join('');
+
+      const history = (data.user_history || []).slice(0, 10);
+      document.getElementById('panel-user-history').innerHTML = history.length
+        ? history.map(h =>
+            `<div class="flex justify-between py-1 border-b border-[#E2E8F0] last:border-0">
+               <span class="text-[#64748B] truncate mr-2">${escHtml(h.merchant_name || '—')}
+                 <span class="text-[#94A3B8]">${fmtMoney(h.amount)}</span>
+               </span>
+               <span class="${h.is_fraud ? 'text-[#ef4444]' : 'text-[#10b981]'} text-xs shrink-0">
+                 ${h.is_fraud ? 'FRAUD' : 'OK'}
+               </span>
+             </div>`
+          ).join('')
+        : '<span class="text-[#94A3B8]">Tidak ada riwayat.</span>';
+
+      if (data.prediction_label && data.ai_explanation) {
+        stopDashboardAutoPoll();
+        showInlineAnalysis(data);
+      } else {
+        // No analysis yet on this row. POST /submit likely just queued
+        // the inference as a FastAPI BackgroundTask — show the auto-poll
+        // state instead of forcing another manual click.
+        document.getElementById('analysis-loading').classList.add('hidden');
+        document.getElementById('analysis-result').classList.add('hidden');
+        document.getElementById('analysis-pending').classList.remove('hidden');
+        document.getElementById('analyze-btn').classList.remove('hidden');
+        startDashboardAutoPoll(data.log_id);
+      }
+
+      // Load panel graph
+      loadPanelGraph(data.user_id, data.merchant_name, data.log_id, data.prediction_label);
+    } catch (e) { console.error('[Panel]', e); }
+  }
+
+  async function loadPanelGraph(userId, merchantName, logId, predictionLabel) {
+    const container = document.getElementById('panel-graph');
+    if (!userId || !merchantName) return;
+
+    try {
+      // Fetch user neighborhood (user → multiple merchants)
+      const userRes = await fetch(`/api/stats/graph/filter?type=user&user_id=${userId}&limit=50`, { credentials: 'include' });
+      const userGraph = userRes.ok ? await userRes.json() : { nodes: [], edges: [] };
+
+      // Build simple graph: center user + center merchant + their connections
+      const nodes = [];
+      const edges = [];
+      const seen = new Set();
+
+      // Add main user node
+      const mainUser = userGraph.nodes?.find(n => n.id === `u_${userId}`);
+      if (mainUser) {
+        nodes.push({ ...mainUser, isMain: true });
+        seen.add(mainUser.id);
+      } else {
+        nodes.push({ id: `u_${userId}`, label: `User_${userId}`, type: 'user', fraud_rate: 0, isMain: true });
+        seen.add(`u_${userId}`);
+      }
+
+      // Add main merchant node
+      nodes.push({ id: `m_${merchantName}`, label: merchantName, type: 'merchant', fraud_rate: 0, isMain: true });
+      seen.add(`m_${merchantName}`);
+
+      // Add connected merchants from user graph
+      (userGraph.nodes || []).forEach(n => {
+        if (n.type === 'merchant' && !seen.has(n.id)) {
+          nodes.push(n);
+          seen.add(n.id);
+        }
+      });
+
+      // Add edges
+      (userGraph.edges || []).forEach(e => {
+        if (seen.has(e.from) && seen.has(e.to)) {
+          edges.push({ ...e, isMain: e.from === `u_${userId}` && e.to === `m_${merchantName}` });
+        }
+      });
+
+      if (!nodes.length) {
+        container.innerHTML = '<div class="flex items-center justify-center h-full text-[#94A3B8] text-xs">Tidak ada data graph.</div>';
+        return;
+      }
+
+      renderPanelGraph(container, nodes, edges, `u_${userId}`, `m_${merchantName}`, predictionLabel);
+    } catch (e) {
+      container.innerHTML = '<div class="flex items-center justify-center h-full text-[#ef4444] text-xs">Gagal memuat graph.</div>';
+    }
+  }
+
+  function renderPanelGraph(container, nodes, edges, mainUserId, mainMerchId, predictionLabel) {
+    container.innerHTML = '';
+    const W = container.clientWidth || 480;
+    const H = 260;
+    if (W < 10) return;
+
+    const nodeById = Object.fromEntries(nodes.map(n => [n.id, n]));
+    const validEdges = edges.filter(e => nodeById[e.from] && nodeById[e.to]);
+
+    // Reset stale coords so simulation always starts fresh
+    nodes.forEach(n => {
+      n.x = Math.random() * (W - 60) + 30;
+      n.y = Math.random() * (H - 60) + 30;
+      n.vx = 0; n.vy = 0;
+    });
+
+    // Fixed layout: main user left, main merchant right, others distributed
+    const PAD = 40;
+    const mainUserNode = nodeById[mainUserId];
+    const mainMerchNode = nodeById[mainMerchId];
+    const otherNodes = nodes.filter(n => n.id !== mainUserId && n.id !== mainMerchId);
+
+    if (mainUserNode) { mainUserNode.x = PAD + 20; mainUserNode.y = H / 2; }
+    if (mainMerchNode) { mainMerchNode.x = W - PAD - 20; mainMerchNode.y = H / 2; }
+    otherNodes.forEach((n, i) => {
+      n.x = PAD + 30 + (i % 3) * 50;
+      n.y = PAD + 20 + Math.floor(i / 3) * 60;
+    });
+
+    const svgEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svgEl.setAttribute('width', W);
+    svgEl.setAttribute('height', H);
+    container.appendChild(svgEl);
+    const svg = d3.select(svgEl);
+
+    const maxRate = Math.max(...nodes.map(n => n.fraud_rate || 0), 0.01);
+    const sizeScale = d3.scaleLinear().domain([0, maxRate]).range([5, 14]);
+    const nodeColor = d => {
+      if (d.type === 'merchant') return '#10b981';
+      return (d.fraud_rate || 0) > 0 ? '#ef4444' : '#6366f1';
+    };
+
+    // Edges
+    svg.append('g').selectAll('line').data(validEdges).join('line')
+      .attr('x1', d => (nodeById[d.from] || {}).x || 0)
+      .attr('y1', d => (nodeById[d.from] || {}).y || 0)
+      .attr('x2', d => (nodeById[d.to] || {}).x || 0)
+      .attr('y2', d => (nodeById[d.to] || {}).y || 0)
+      .attr('stroke', d => (d.isMain ? '#ef4444' : '#6366f1'))
+      .attr('stroke-opacity', 0.6)
+      .attr('stroke-width', d => (d.isMain ? 2 : 1.5));
+
+    // Nodes
+    const node = svg.append('g').selectAll('circle').data(nodes).join('circle')
+      .attr('cx', d => d.x).attr('cy', d => d.y)
+      .attr('r', d => sizeScale(d.fraud_rate || 0) * (d.isMain ? 1.5 : 1))
+      .attr('fill', nodeColor).attr('fill-opacity', 0.9).attr('stroke', '#FFFFFF').attr('stroke-width', 2);
+
+    // Labels
+    svg.append('g').selectAll('text').data(nodes).join('text')
+      .text(d => {
+        const label = d.label || d.id;
+        return label.length > 12 ? label.substring(0, 12) : label;
+      })
+      .attr('x', d => d.x).attr('y', d => d.y + sizeScale(d.fraud_rate || 0) * (d.isMain ? 1.5 : 1) + 12)
+      .attr('font-size', '7px').attr('fill', '#475569')
+      .attr('text-anchor', 'middle').attr('pointer-events', 'none');
+
+    // Run weak force simulation to settle slight overlaps
+    const links = validEdges.map(e => ({ source: nodeById[e.from], target: nodeById[e.to], data: e }));
+    if (links.length > 0) {
+      const simulation = d3.forceSimulation(nodes)
+        .force('link', d3.forceLink(links).id(d => d.id).distance(80).strength(0.4))
+        .force('charge', d3.forceManyBody().strength(-120))
+        .force('x', d3.forceX(W / 2).strength(0.03))
+        .force('y', d3.forceY(H / 2).strength(0.03))
+        .force('collide', d3.forceCollide(d => sizeScale(d.fraud_rate || 0) + 12))
+        .alphaDecay(0.04);
+
+      simulation.on('tick', () => {
+        svg.selectAll('line')
+          .attr('x1', d => Math.max(4, Math.min(W - 4, d.source.x || 0)))
+          .attr('y1', d => Math.max(4, Math.min(H - 4, d.source.y || 0)))
+          .attr('x2', d => Math.max(4, Math.min(W - 4, d.target.x || 0)))
+          .attr('y2', d => Math.max(4, Math.min(H - 4, d.target.y || 0)));
+        node
+          .attr('cx', d => Math.max(4, Math.min(W - 4, d.x || 0)))
+          .attr('cy', d => Math.max(4, Math.min(H - 4, d.y || 0)));
+      });
+    }
+  }
+
+  // ── DASHBOARD AUTO-POLL (side-panel) ───────────────────────────────────
+  // See api/routes/transactions.py `_run_inference_safe`. After POST
+  // /submit returns, the row's prediction_label + ai_explanation are
+  // still NULL for 10-30s while the BG task finishes. We poll the
+  // transaction endpoint every 3s up to 30s; on success we re-render,
+  // on timeout we leave the manual button visible so the user can
+  // force a fresh analysis. Idempotent: cancel + re-arm safely.
+  let _dashPollHandle = null;
+  let _dashPollAttemptsLeft = 0;
+  let _dashPollLogId = null;
+
+  function stopDashboardAutoPoll() {
+    if (_dashPollHandle) { clearInterval(_dashPollHandle); _dashPollHandle = null; }
+    _dashPollLogId = null;
+  }
+
+  function startDashboardAutoPoll(logId) {
+    if (_dashPollHandle && _dashPollLogId === logId) return;  // already polling this row
+    stopDashboardAutoPoll();
+    _dashPollLogId = logId;
+    _dashPollAttemptsLeft = 10;
+    _dashPollHandle = setInterval(_dashPollTick, 3000);
+  }
+
+  async function _dashPollTick() {
+    if (!_dashPollLogId) return;
+    try {
+      const res = await fetch(`/api/transactions/${_dashPollLogId}`, { credentials: 'include' });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.prediction_label && data.ai_explanation) {
+          stopDashboardAutoPoll();
+          // Reuse the same loader — it picks the right UI branch based on
+          // whether prediction_label is populated, and the populated
+          // branch hides #analysis-pending and calls showInlineAnalysis.
+          await loadPanelData(_dashPollLogId);
+          return;
+        }
+      }
+    } catch (e) { console.warn('[dash-poll]', e); }
+    if (--_dashPollAttemptsLeft <= 0) {
+      stopDashboardAutoPoll();
+      document.getElementById('analysis-pending').classList.add('hidden');
+      document.getElementById('analyze-btn').classList.remove('hidden');
+    }
+  }
+
+  async function runAnalysis() {
+    if (!currentLogId) return;
+    // Manual click must stop the auto-poll loop or both fire POST /analyze.
+    stopDashboardAutoPoll();
+    document.getElementById('analysis-pending').classList.add('hidden');
+    document.getElementById('analyze-btn').classList.add('hidden');
+    document.getElementById('analysis-loading').classList.remove('hidden');
+    try {
+      const res = await fetch(`/api/transactions/${currentLogId}/analyze`, {
+        method: 'POST', credentials: 'include',
+      });
+      document.getElementById('analysis-loading').classList.add('hidden');
+      if (!res.ok) {
+        const err = await res.json();
+        alert('Analisis gagal: ' + (err.detail || 'Unknown error'));
+        document.getElementById('analyze-btn').classList.remove('hidden');
+        return;
+      }
+      const result = await res.json();
+      showAnalysisResult(result);
+      loadNotifications();
+      if (currentPage === 'history') loadHistory();
+    } catch (e) {
+      document.getElementById('analysis-loading').classList.add('hidden');
+      alert('Error: ' + e.message);
+      document.getElementById('analyze-btn').classList.remove('hidden');
+    }
+  }
+
+  function showInlineAnalysis(data) {
+    const riskLevel = data.risk_level || 'low';
+    const conf      = data.confidence_score ?? 0;
+    document.getElementById('result-risk-badge').className = `px-3 py-1.5 rounded-full text-sm font-bold badge-${riskLevel}`;
+    document.getElementById('result-risk-badge').textContent = riskLevel.toUpperCase();
+    document.getElementById('result-confidence').textContent = (conf * 100).toFixed(1) + '%';
+    document.getElementById('result-explanation').innerHTML =
+      escHtml(data.ai_explanation || '—').replace(/\n/g, '<br>');
+    document.getElementById('analyze-btn').classList.add('hidden');
+    document.getElementById('analysis-result').classList.remove('hidden');
+    if (riskLevel && riskLevel !== 'unknown') document.getElementById('review-actions').classList.remove('hidden');
+
+    // Saliency + attention are persisted as JSONB on the transaction; without
+    // this call the chart and table stay blank whenever the user re-opens an
+    // already-analyzed transaction from the unread table.
+    showAnalysisResult({
+      risk_level:       riskLevel,
+      confidence_score: conf,
+      ai_explanation:   data.ai_explanation,
+      saliency:         data.saliency_json    || {},
+      attention:        data.attention_json   || {},
+      memgraph_trace:   '',
+      agent_trace:      data.agent_trace_json || {},
+    });
+  }
+
+  function showAnalysisResult(result) {
+    const riskLevel = result.risk_level || 'low';
+    const conf      = result.confidence_score ?? 0;
+    document.getElementById('result-risk-badge').className = `px-3 py-1.5 rounded-full text-sm font-bold badge-${riskLevel}`;
+    document.getElementById('result-risk-badge').textContent = riskLevel.toUpperCase();
+    document.getElementById('result-confidence').textContent = (conf * 100).toFixed(1) + '%';
+    document.getElementById('result-explanation').innerHTML =
+      escHtml(result.ai_explanation || '—').replace(/\n/g, '<br>');
+    document.getElementById('analysis-result').classList.remove('hidden');
+
+    // Saliency + attention: defer sampai parent container benar-benar laid-out.
+    // Pakai double-rAF (rAF → rAF → paint) supaya:
+    //   1. rAF #1: flex/grid layout flush
+    //   2. rAF #2: browser sudah paint, canvas punya width/height > 0
+    // Lalu panggil chart.resize() untuk force re-measure kalau canvas masih 0-px.
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const canvas = document.getElementById('saliency-chart');
+      if (!canvas) return;
+      // Destroy previous instance
+      if (saliencyChart) { saliencyChart.destroy(); saliencyChart = null; }
+
+      const sal    = result.saliency || {};
+      const labels = Object.keys(sal).slice(0, 10).reverse();
+      const values = labels.map(l => sal[l]);
+
+      // Empty-data fallback: tampilkan pesan langsung di canvas area
+      if (labels.length === 0) {
+        const container = canvas.parentElement;
+        container.innerHTML = '<div class="text-xs text-[#94A3B8] text-center py-8">Data feature importance belum tersedia.</div>';
+        return;
+      }
+
+      saliencyChart = new Chart(
+        canvas.getContext('2d'),
+        {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [{ label: 'Importance', data: values, backgroundColor: 'rgba(99,102,241,0.7)', borderRadius: 3 }]
+          },
+          options: {
+            indexAxis: 'y', responsive: true,
+            // maintainAspectRatio:false → canvas pakai tinggi dari class CSS (h-[260px]/300/320).
+            // Tanpa ini, Chart.js override tinggi CSS dan squish chart jadi 2:1 default.
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { ticks: { color: '#94A3B8' }, grid: { color: 'rgba(0,0,0,0.04)' } },
+              y: { ticks: { color: '#64748B', font: { size: 10 } }, grid: { display: false } }
+            }
+          }
+        }
+      );
+
+      // Force resize: kalau canvas masih 0×0 karena parent flex belum settle,
+      // resize() akan trigger re-layout dan Chart.js akan draw ulang dengan benar.
+      if (saliencyChart && canvas.clientWidth > 0) {
+        saliencyChart.resize();
+      } else {
+        // Last-resort: kalau masih 0, retry setelah paint berikutnya
+        setTimeout(() => saliencyChart && saliencyChart.resize(), 50);
+      }
+    }));
+
+    // Attention table
+    const attn = result.attention || {};
+    document.getElementById('attention-table').innerHTML = Object.keys(attn).length
+      ? Object.entries(attn).map(([user, score]) =>
+          `<tr>
+             <td class="px-4 py-2 text-[#64748B]">${escHtml(user)}</td>
+             <td class="px-4 py-2 text-right">
+               <div class="flex items-center justify-end gap-2">
+                 <div class="w-16 h-1.5 rounded-full bg-[#E2E8F0]">
+                   <div class="h-full rounded-full bg-[#6366f1]" style="width:${(score*100).toFixed(0)}%"></div>
+                 </div>
+                 <span class="text-[#6366f1] text-xs">${score.toFixed(4)}</span>
+               </div>
+             </td>
+           </tr>`
+        ).join('')
+      : '<tr><td colspan="2" class="px-4 py-4 text-center text-[#94A3B8]">Tidak ada data.</td></tr>';
+
+    if (riskLevel && riskLevel !== 'unknown') document.getElementById('review-actions').classList.remove('hidden');
+  }
+
+  async function submitReview(status) {
+    if (!currentLogId) return;
+    try {
+      const res = await fetch(`/api/transactions/${currentLogId}/review`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ status }),
+      });
+      if (!res.ok) throw new Error('Review failed');
+
+      // Fetch latest data from API so table state is always in sync
+      const freshRes = await fetch(`/api/transactions/${currentLogId}`, { credentials: 'include' });
+      let freshTx = { review_status: status };
+      if (freshRes.ok) {
+        freshTx = await freshRes.json();
+        // Update unreadList entry with fresh data
+        const idx = unreadList.findIndex(tx => tx.log_id === currentLogId);
+        if (idx !== -1) unreadList[idx] = freshTx;
+      }
+
+      unreadList   = unreadList.filter(t => t.log_id !== currentLogId);
+      resolvedList = [{ ...freshTx, review_status: status }, ...resolvedList];
+      document.getElementById('review-actions').classList.add('hidden');
+      const reviewDiv = document.createElement('div');
+      reviewDiv.className = `text-center py-2 rounded-lg text-sm font-medium mt-2 ${status === 'approved' ? 'bg-[#10b981]/10 text-[#10b981]' : 'bg-[#ef4444]/10 text-[#ef4444]'}`;
+      reviewDiv.textContent = status === 'approved' ? '✓ Transaksi disetujui' : '✗ Transaksi ditolak';
+      document.getElementById('analysis-result').appendChild(reviewDiv);
+      renderNotifList();
+      if (currentPage === 'history') loadHistory();
+      // Re-render table so it reflects updated status immediately
+      if (currentPage === 'overview') loadOverview();
+    } catch (e) { alert('Review gagal: ' + e.message); }
+  }
+
+  // ── UTILS ─────────────────────────────────────────────────────────────
+  function escHtml(str) {
+    if (!str) return '';
+    return String(str)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;').replace(/`/g, '&#96;');
+  }
+
+  document.addEventListener('click', e => {
+    const btn      = document.getElementById('notif-btn');
+    const dropdown = document.getElementById('notif-dropdown');
+    if (!btn.contains(e.target) && !dropdown.contains(e.target)) {
+      dropdown.classList.add('hidden');
+    }
+  });
+  </script>
+</body>
+</html>

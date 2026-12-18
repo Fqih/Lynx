@@ -1,0 +1,1180 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rincian Transaksi | Lynx</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/public/Logo-icon-tab.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/static/css/index.css" />
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; background-color: #F4F6FB; }
+    input::placeholder { color: #94A3B8; }
+    .lynx-card { background:#FFFFFF; border:1px solid #E2E8F0; border-radius:12px; box-shadow:0 1px 3px rgba(0,0,0,0.05); }
+    .lynx-link-row { color:#6366f1; }
+    .lynx-link-row:hover { text-decoration: underline; }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+</head>
+<body class="lynx-body">
+
+  <!-- ── NAVBAR ─────────────────────────────────────────────────────────── -->
+  <nav class="navbar">
+    <div class="navbar__inner">
+      <a href="/dashboard" class="navbar__brand">
+        <img src="/static/public/LOGO-ONLY.png" alt="Lynx" class="navbar__logo h-10 w-auto" onerror="this.style.display='none'" />
+      </a>
+      <div class="navbar__nav">
+        <a href="/dashboard" class="navbar__link">Dashboard</a>
+        <a href="/monitoring" class="navbar__link">Monitoring</a>
+        <a href="/audit" class="navbar__link">Audit</a>
+      </div>
+      <div class="navbar__actions">
+        <span id="nav-tx-id" class="nav-tx-badge">#—</span>
+        <button onclick="printTransaction()" class="btn btn--ghost btn--sm" title="Print transaksi ini">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/>
+          </svg>
+          Print
+        </button>
+        <button id="logout-btn" class="btn btn--ghost btn--sm">Logout</button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- ── MAIN ───────────────────────────────────────────────────────────── -->
+  <main class="page-content" style="max-width:100%;padding:32px 40px 64px">
+
+    <!-- Header row -->
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Rincian Transaksi</h1>
+        <p id="nav-tx-meta" class="page-subtitle">Memuat...</p>
+      </div>
+      <div class="flex items-center gap-3">
+        <span id="risk-badge" class="badge badge--null">—</span>
+      </div>
+    </div>
+
+    <!-- Row 1: Confidence + Quick Stats -->
+    <div class="stats-row">
+      <div class="stat-card">
+        <p class="stat-card__label">Confidence Score</p>
+        <p id="stat-confidence" class="stat-card__value">—</p>
+      </div>
+      <div class="stat-card">
+        <p class="stat-card__label">User Fraud Rate</p>
+        <p id="stat-user-fr" class="stat-card__value stat-card__value--danger">—</p>
+      </div>
+      <div class="stat-card">
+        <p class="stat-card__label">User ID</p>
+        <p id="stat-user" class="stat-card__value stat-card__value--accent">—</p>
+      </div>
+      <div class="stat-card">
+        <p class="stat-card__label">Merchant</p>
+        <p id="stat-merchant" class="stat-card__value stat-card__value--normal truncate" title="—">—</p>
+      </div>
+      <div class="stat-card">
+        <p class="stat-card__label">Merchant Fraud Rate</p>
+        <p id="stat-merch-fr" class="stat-card__value">—</p>
+      </div>
+    </div>
+
+    <!-- Row 2: D3 Graphs -->
+    <div id="section-graphs" class="card mb-6">
+      <div class="card__header">
+        <h3 class="card__title mb-0">Graf Transaksi</h3>
+      </div>
+      <div class="card__body">
+        <div class="graph-legend-row">
+          <span class="flex items-center gap-2"><span class="dot dot--user"></span>User</span>
+          <span class="flex items-center gap-2"><span class="dot dot--merchant"></span>Merchant</span>
+          <span class="text-xs text-muted">Scroll zoom &middot; Drag canvas pan</span>
+        </div>
+        <!-- Main graph -->
+        <div id="tx-main-graph" class="graph-container" style="height:200px; margin-bottom:16px"></div>
+        <!-- User + Merchant neighborhood -->
+        <div class="two-col-grid">
+          <div>
+            <p class="text-xs text-muted mb-2 font-semibold">User Neighborhood — merchant yang pernah dituju User_<span id="main-user-id">—</span></p>
+            <div id="user-neigh-graph" class="graph-container" style="height:200px"></div>
+          </div>
+          <div>
+            <p class="text-xs text-muted mb-2 font-semibold">Merchant Neighborhood — user lain yang pernah transaksi ke <span id="main-merch-name">—</span></p>
+            <div id="merch-neigh-graph" class="graph-container" style="height:200px"></div>
+          </div>
+        </div>
+        <!-- Merchant Fraud Sources (hanya fraud users) -->
+        <div id="merch-fraud-sources-section" class="mt-4 hidden">
+          <p class="text-xs text-muted mb-2 font-semibold">
+            Merchant Fraud Sources — dari mana <span id="fraud-merch-name">—</span> menerima dana (hanya user FRAUD)
+          </p>
+          <div id="merch-fraud-graph" class="graph-container" style="height:200px"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Row 3: Transaction Fields -->
+    <div class="card mb-6">
+      <div class="card__header">
+        <h3 class="card__title mb-0">Detail Transaksi</h3>
+      </div>
+      <div id="tx-fields" class="tx-fields-grid"></div>
+    </div>
+
+    <!-- Row 4: LLM Analysis -->
+    <div id="section-analysis" class="card mb-6">
+      <div class="card__header">
+        <h3 class="card__title mb-0">Laporan AI</h3>
+        <div id="analysis-cta" class="flex items-center gap-3">
+          <span class="text-xs text-muted">Analisis GAT + LLM</span>
+          <button id="analyze-btn" class="btn btn--primary btn--sm" onclick="runAnalysis()">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.348.348a3.003 3.003 0 01-.767.767l-.348.348z"/>
+            </svg>
+            Jalankan Analisis
+          </button>
+        </div>
+      </div>
+      <div class="card__body">
+
+        <!-- Loading -->
+        <div id="analysis-loading" class="hidden flex flex-col items-center gap-4 py-10">
+          <div class="spinner"></div>
+          <div class="text-center">
+            <p class="text-primary font-semibold">Memproses inferensi GAT + LLM...</p>
+            <p class="text-muted text-xs mt-1">3-stage pipeline: User Analysis + Merchant Analysis &rarr; Synthesis</p>
+          </div>
+        </div>
+
+        <!-- Empty state -->
+        <div id="analysis-empty" class="empty-state">
+          <div class="empty-state__icon">
+            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" style="width:24px;height:24px">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.348.348a3.003 3.003 0 01-.767.767l-.348.348z"/>
+            </svg>
+          </div>
+          <p class="empty-state__title">Belum ada hasil analisis</p>
+          <p class="empty-state__desc">Klik "Jalankan Analisis" untuk memulai GAT inference + LLM explanation</p>
+        </div>
+
+        <!-- Pending state: server-side auto-inference is still running.
+             Started by POST /submit's BackgroundTasks hook. The row's
+             prediction_label + ai_explanation will appear here once the
+             pipeline finishes; until then we show a spinner + poll the
+             transaction every 3s. After ~30s we give up and fall back to
+             the manual button (handles the case where the bg task failed). -->
+        <div id="analysis-pending" class="hidden flex flex-col items-center gap-4 py-10">
+          <div class="spinner"></div>
+          <div class="text-center">
+            <p class="text-primary font-semibold">Inferensi otomatis sedang berjalan...</p>
+            <p class="text-muted text-xs mt-1">Halaman ini akan refresh otomatis begitu hasil siap (10–30 detik).</p>
+          </div>
+        </div>
+
+
+        <!-- Result -->
+        <div id="analysis-result" class="hidden space-y-5">
+          <div id="explanation-text" class="analysis-box text-sm"></div>
+          <div id="structured-sections" class="structured-sections"></div>
+          <div class="two-col-grid">
+            <!-- Saliency Chart -->
+            <div>
+              <p class="text-xs font-semibold uppercase tracking-widest text-muted mb-2">Feature Importance (Saliency)</p>
+              <div class="card card--sm">
+                <canvas id="saliency-chart" class="max-h-52"></canvas>
+              </div>
+            </div>
+            <!-- Attention Weights -->
+            <div>
+              <p class="text-xs font-semibold uppercase tracking-widest text-muted mb-2">Attention Weights</p>
+              <div class="card card--sm">
+                <div style="max-height:200px;overflow-y:auto">
+                  <table class="table" style="min-width:200px">
+                    <thead>
+                      <tr>
+                        <th class="text-left">User Tetangga</th>
+                        <th class="text-right">Skor</th>
+                      </tr>
+                    </thead>
+                    <tbody id="attention-table"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+          <!-- Memgraph Trace -->
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-widest text-muted mb-2">Graph Trace (Memgraph)</p>
+            <div id="memgraph-trace" class="analysis-box analysis-box--mono text-xs"></div>
+          </div>
+          <!-- Agent Trace (tool calls + iterations) -->
+          <div id="agent-trace-section" class="hidden">
+            <details>
+              <summary class="text-xs font-semibold uppercase tracking-widest text-muted mb-2 cursor-pointer hover:text-accent">
+                Agent Trace (tool calls &amp; iterations)
+              </summary>
+              <div id="agent-trace" class="analysis-box analysis-box--mono text-xs mt-2"></div>
+            </details>
+          </div>
+          <!-- SAR (Suspicious Activity Report) — on-demand 8-section FinCEN-style -->
+          <div id="sar-panel" class="card card--sm mt-4">
+            <header class="flex justify-between items-center flex-wrap gap-2">
+              <div>
+                <p class="text-xs font-semibold uppercase tracking-widest text-muted mb-1">Suspicious Activity Report</p>
+                <p class="text-sm text-muted">FinCEN-style 8-section report — generated on demand</p>
+              </div>
+              <div class="flex gap-2">
+                <button id="btn-generate-sar" class="btn btn--primary btn--sm">Generate SAR</button>
+                <a id="btn-export-pdf" class="btn btn--secondary btn--sm hidden" href="#" target="_blank" rel="noopener">Export PDF</a>
+                <button id="btn-regenerate-sar" class="btn btn--ghost btn--sm hidden">Regenerate</button>
+              </div>
+            </header>
+            <div id="sar-status" class="text-xs text-muted mt-2">—</div>
+            <div id="sar-fields" class="mt-3 grid gap-2"></div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Row 5: User History -->
+    <div class="card mb-6">
+      <div class="card__header">
+        <h3 class="card__title mb-0">Riwayat Transaksi User</h3>
+      </div>
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th class="text-left">Merchant</th>
+              <th class="text-right">Amount</th>
+              <th class="text-center">Fraud</th>
+              <th class="text-left">Timestamp</th>
+            </tr>
+          </thead>
+          <tbody id="user-history">
+            <tr><td colspan="4" class="text-center text-muted py-6">Memuat...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Row 6: Review Actions -->
+    <div class="card">
+      <div class="card__header">
+        <h3 class="card__title mb-0">Tindakan</h3>
+      </div>
+      <div class="card__body" style="padding-top:16px">
+        <div class="flex gap-3">
+          <button id="btn-approve" onclick="submitReview('approved')" class="btn btn--success" style="flex:1">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+            </svg>
+            Setujui Transaksi
+          </button>
+          <button id="btn-reject" onclick="submitReview('rejected')" class="btn btn--danger-outline" style="flex:1">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+            </svg>
+            Tolak Transaksi
+          </button>
+        </div>
+        <div id="review-feedback" class="mt-4 hidden text-center py-3 rounded-lg font-semibold text-sm"></div>
+      </div>
+    </div>
+
+  <!-- Print Page (only visible when printing) -->
+    <div id="print-page" style="display:none;background:#fff;color:#0F1629;padding:32px;max-width:800px;font-family:Inter,sans-serif;">
+      <div style="border-bottom:2px solid #E2E8F0;padding-bottom:16px;margin-bottom:24px;display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <h1 style="font-size:20px;font-weight:700;margin:0">Lynx — Laporan Transaksi</h1>
+          <p id="print-tx-id" style="font-size:12px;color:#64748B;margin:4px 0 0">Transaksi #—</p>
+          <p id="print-timestamp" style="font-size:11px;color:#94A3B8;margin:2px 0 0">—</p>
+        </div>
+        <div style="text-align:right">
+          <p style="font-size:11px;color:#94A3B8">Generated by Lynx Fraud Detection</p>
+          <p id="print-date" style="font-size:11px;color:#64748B;margin:2px 0 0">—</p>
+        </div>
+      </div>
+
+      <!-- Quick Stats -->
+      <div id="print-stats" style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:24px"></div>
+
+      <!-- Transaction Fields -->
+      <div id="print-fields" style="margin-bottom:24px"></div>
+
+      <!-- LLM Analysis -->
+      <div id="print-analysis" style="margin-bottom:24px"></div>
+
+      <!-- D3 Graph SVG capture -->
+      <div style="margin-bottom:24px">
+        <p style="font-size:12px;font-weight:600;color:#64748B;margin-bottom:8px">GRAF TRANSAKSI</p>
+        <div id="print-graph" style="border:1px solid #E2E8F0;border-radius:8px;overflow:hidden;min-height:300px;background:#F8FAFC"></div>
+      </div>
+
+      <!-- Memgraph Trace -->
+      <div id="print-trace" style="margin-bottom:24px"></div>
+    </div>
+
+  </main>
+
+  <script src="/static/js/index.js"></script>
+  <script>
+  const logId = parseInt(window.location.pathname.split('/').pop());
+  let saliencyChart = null;
+  let currentResult  = null;
+
+  document.addEventListener('DOMContentLoaded', () => {
+    loadTransaction();
+    document.getElementById('logout-btn').addEventListener('click', async () => {
+      await lynxFetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+      window.location.href = '/';
+    });
+  });
+
+  // ── LOAD ─────────────────────────────────────────────────────────────────
+  async function loadTransaction() {
+    // Clear any leftover review status from a prior transaction in this tab.
+    // Without this, submitting a review on tx A then opening tx B would show
+    // A's "✓ Transaksi disetujui" banner at the bottom of B's page.
+    document.getElementById('review-feedback')?.classList.add('hidden');
+
+    try {
+      const res = await lynxFetch(`/api/transactions/${logId}`, { credentials: 'include' });
+      const data = await res.json();
+      renderTransaction(data);
+      loadAllGraphs();
+    } catch (e) {
+      console.error('[Tx]', e);
+    }
+  }
+
+  function renderTransaction(data) {
+    // Nav
+    document.getElementById('nav-tx-id').textContent = `#${logId}`;
+    document.getElementById('nav-tx-meta').textContent =
+      data.detected_at ? new Date(data.detected_at).toLocaleString('id-ID') : '—';
+
+    // Risk badge
+    const rl = data.risk_level || 'null';
+    const badge = document.getElementById('risk-badge');
+    badge.className = `badge ${riskBadgeClass(rl)}`;
+    badge.textContent = rl === 'null' ? '—' : rl.toUpperCase();
+
+    // Stats row
+    document.getElementById('stat-confidence').textContent =
+      data.confidence_score != null ? (data.confidence_score * 100).toFixed(1) + '%' : '—';
+    document.getElementById('stat-user').textContent = data.user_id ?? '—';
+    document.getElementById('stat-merchant').textContent = data.merchant_name ?? '—';
+    document.getElementById('stat-merchant').title = data.merchant_name ?? '';
+
+    const ufr = data.user_fraud_rate ?? 0;
+    const ufrSource = data.fraud_rate_source || 'empty';
+    const ufrEl = document.getElementById('stat-user-fr');
+    if (ufrSource === 'empty') {
+      ufrEl.textContent = '— (no history)';
+      ufrEl.className = 'stat-card__value stat-card__value--muted';
+      ufrEl.title = 'User belum punya transaksi historis atau demo.';
+    } else {
+      ufrEl.textContent = (ufr * 100).toFixed(2) + '%';
+      ufrEl.className = `stat-card__value ${ufr > 0.5 ? 'stat-card__value--danger' : ufr > 0.2 ? 'stat-card__value--warn' : 'stat-card__value--success'}`;
+      ufrEl.title = ufrSource === 'log_current'
+        ? 'Dihitung dari transaksi demo (log_current) — user belum ada di data historis.'
+        : 'Dihitung dari data historis (transactions Kaggle).';
+    }
+
+    const mfr = data.merchant_fraud_rate ?? 0;
+    const mfrEl = document.getElementById('stat-merch-fr');
+    mfrEl.textContent = mfr > 0 ? (mfr * 100).toFixed(2) + '%' : '—';
+    mfrEl.className = `stat-card__value ${mfr > 0.3 ? 'stat-card__value--danger' : mfr > 0.05 ? 'stat-card__value--warn' : 'stat-card__value--success'}`;
+
+    // Tx fields
+    const fields = [
+      ['Log ID',       logId],
+      ['User ID',      data.user_id],
+      ['Merchant',     data.merchant_name],
+      ['Amount (log)', data.amount_log != null ? data.amount_log.toFixed(6) : '—'],
+      ['Hour',         data.hour],
+      ['MCC',          data.mcc],
+      ['ZIP',          data.zip],
+      ['Online',       data.is_online ? 'Ya' : 'Tidak'],
+      ['Use Chip',     data.use_chip ? 'Ya' : 'Tidak'],
+      ['Has Error',    data.has_error ? 'Ya' : 'Tidak'],
+      ['Tx Count',          data.user_tx_count ?? '—'],
+      ['User Fraud Rate',   data.user_fraud_rate != null ? `${(data.user_fraud_rate * 100).toFixed(1)}%` : '—'],
+      ['Prediction',       data.prediction_label || '—'],
+      ['Waktu',        data.detected_at ? new Date(data.detected_at).toLocaleString('id-ID') : '—'],
+    ];
+    document.getElementById('tx-fields').innerHTML = fields.map(([k, v]) =>
+      `<div class="tx-field">
+         <span class="tx-field__key">${escHtml(k)}</span>
+         <span class="tx-field__val">${escHtml(String(v ?? '—'))}</span>
+       </div>`
+    ).join('');
+
+    // User history
+    const hist = (data.user_history || []).slice(0, 20);
+    document.getElementById('user-history').innerHTML = hist.length
+      ? hist.map(h => `
+        <tr class="hover-bg-secondary">
+          <td class="truncate" style="max-width:200px" title="${escHtml(h.merchant_name||'')}">${escHtml(h.merchant_name || '—')}</td>
+          <td class="text-right font-mono text-xs">${h.amount != null ? fmtMoney(h.amount) : '—'}</td>
+          <td class="text-center">
+            <span class="badge ${h.is_fraud ? 'badge--danger' : 'badge--success'}">${h.is_fraud ? 'FRAUD' : 'OK'}</span>
+          </td>
+          <td class="text-muted text-xs">${h.timestamp ? fmtDate(h.timestamp) : '—'}</td>
+        </tr>`).join('')
+      : '<tr><td colspan="4" class="text-center text-muted py-6">Tidak ada riwayat.</td></tr>';
+
+    // Show analysis if already available
+    if (data.prediction_label && data.ai_explanation) {
+      stopAutoAnalysisPolling();
+      showAnalysisInline({
+        prediction_label: data.prediction_label,
+        confidence_score: data.confidence_score,
+        risk_level: data.risk_level,
+        ai_explanation: data.ai_explanation,
+        // Previously these were hardcoded to {} so re-loading an analyzed
+        // transaction showed empty charts. The API now persists them as
+        // JSONB; pass the real values through.
+        saliency:        data.saliency_json    || {},
+        attention:       data.attention_json   || {},
+        memgraph_trace:  '',
+        agent_trace:     data.agent_trace_json || {},
+      });
+      return;
+    }
+
+    // No analysis yet. Either:
+    //   1. POST /submit just added a row → BG task is running GAT + LLM
+    //      for ~10-30s. Show the pending state + auto-poll.
+    //   2. The BG task already failed or never existed for this row
+    //      (e.g. an older row). Fall straight back to the empty state.
+    // We can't distinguish (1) from (2) from the row alone; default to
+    // the pending state and let the poller back off to the empty state
+    // after 30s. This is the only sensible default — auto-inference
+    // already covers the common case.
+    document.getElementById('analysis-empty').classList.add('hidden');
+    document.getElementById('analysis-pending').classList.remove('hidden');
+    startAutoAnalysisPolling();
+  }
+
+  // ── AUTO-ANALYSIS POLLING ───────────────────────────────────────────────
+  // Server-side auto-inference runs in a FastAPI BackgroundTask after
+  // POST /submit. We don't get a websocket, so we poll the transaction
+  // row every 3s. When prediction_label + ai_explanation land, render
+  // them. After 30s of inactivity fall back to the empty state so the
+  // user can still click "Jalankan Analisis" manually if the BG task
+  // crashed (e.g. the LLM timeout wrapper still swallows it server-side,
+  // but we want UI feedback either way).
+  let _autoPollHandle = null;
+  let _autoPollAttemptsLeft = 10;
+
+  function startAutoAnalysisPolling() {
+    if (_autoPollHandle) return;  // already polling
+    _autoPollAttemptsLeft = 10;
+    _autoPollHandle = setInterval(_autoPollTick, 3000);
+  }
+
+  function stopAutoAnalysisPolling() {
+    if (_autoPollHandle) { clearInterval(_autoPollHandle); _autoPollHandle = null; }
+  }
+
+  async function _autoPollTick() {
+    try {
+      const res = await lynxFetch(`/api/transactions/${logId}`, { credentials: 'include' });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.prediction_label && data.ai_explanation) {
+        stopAutoAnalysisPolling();
+        renderTransaction(data);
+        return;
+      }
+    } catch (e) {
+      console.warn('[auto-poll]', e);
+    }
+    if (--_autoPollAttemptsLeft <= 0) {
+      stopAutoAnalysisPolling();
+      document.getElementById('analysis-pending').classList.add('hidden');
+      document.getElementById('analysis-empty').classList.remove('hidden');
+    }
+  }
+
+  // ── ANALYSIS ─────────────────────────────────────────────────────────────
+  async function runAnalysis() {
+    // Stop the auto-poll loop if it's still running; manual click + poll
+    // would otherwise race — both firing POST /analyze simultaneously.
+    stopAutoAnalysisPolling();
+    document.getElementById('analysis-pending').classList.add('hidden');
+    document.getElementById('analyze-btn').classList.add('hidden');
+    document.getElementById('analysis-cta').querySelector('span').textContent = 'Sedang memproses...';
+    document.getElementById('analysis-empty').classList.add('hidden');
+    document.getElementById('analysis-loading').classList.remove('hidden');
+
+    try {
+      const res = await lynxFetch(`/api/transactions/${logId}/analyze`, {
+        method: 'POST', credentials: 'include',
+      });
+      if (!res.ok) throw new Error(await res.text());
+      const result = await res.json();
+      currentResult = result;
+      document.getElementById('analysis-loading').classList.add('hidden');
+      showAnalysisInline(result);
+      loadAllGraphs();
+    } catch (e) {
+      document.getElementById('analysis-loading').classList.add('hidden');
+      document.getElementById('analysis-empty').classList.remove('hidden');
+      document.getElementById('analyze-btn').classList.remove('hidden');
+      showToast('Analisis gagal: ' + e.message, 'error');
+    }
+  }
+
+  function showAnalysisInline(result) {
+    document.getElementById('analysis-empty').classList.add('hidden');
+    document.getElementById('analysis-result').classList.remove('hidden');
+
+    const rl = result.risk_level || 'low';
+    const badge = document.getElementById('risk-badge');
+    badge.className = `badge ${riskBadgeClass(rl)}`;
+    badge.textContent = rl.toUpperCase();
+
+    const conf = result.confidence_score ?? 0;
+    document.getElementById('stat-confidence').textContent = (conf * 100).toFixed(1) + '%';
+
+    document.getElementById('explanation-text').innerHTML =
+      escHtml(result.ai_explanation || '—').replace(/\n/g, '<br>');
+
+    // Structured LLM sections (if synthesis prompt produced the 4 headers)
+    const structured = result.structured || {};
+    const structuredEl = document.getElementById('structured-sections');
+    const sections = [
+      { key: 'profil_user',     label: 'Profil User' },
+      { key: 'profil_merchant', label: 'Profil Merchant' },
+      { key: 'korelasi',        label: 'Korelasi' },
+      { key: 'rekomendasi',     label: 'Rekomendasi' },
+    ];
+    const rendered = sections
+      .filter(s => structured[s.key] && structured[s.key].trim())
+      .map(s => `
+        <div class="structured-section">
+          <h4 class="structured-section__label">${s.label}</h4>
+          <div class="structured-section__body">${escHtml(structured[s.key]).replace(/\n/g, '<br>')}</div>
+        </div>
+      `).join('');
+    structuredEl.innerHTML = rendered;
+
+    // Saliency chart
+    if (saliencyChart) saliencyChart.destroy();
+    const sal    = result.saliency || {};
+    const labels = Object.keys(sal).slice(0, 10).reverse();
+    const values = labels.map(l => sal[l]);
+    if (labels.length > 0) {
+      saliencyChart = new Chart(
+        document.getElementById('saliency-chart'),
+        {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [{ label: 'Importance', data: values, backgroundColor: 'rgba(99,102,241,0.7)', borderRadius: 3 }]
+          },
+          options: {
+            indexAxis: 'y', responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { ticks: { color: '#64748b' }, grid: { color: 'rgba(0,0,0,0.06)' } },
+              y: { ticks: { color: '#475569', font: { size: 10 } }, grid: { display: false } }
+            }
+          }
+        }
+      );
+    }
+
+    // Attention table
+    const attn = result.attention || {};
+    document.getElementById('attention-table').innerHTML = Object.keys(attn).length
+      ? Object.entries(attn).map(([user, score]) =>
+          `<tr>
+             <td class="text-muted">${escHtml(user)}</td>
+             <td class="text-right">
+               <div class="flex items-center justify-end gap-2">
+                 <div class="attn-bar"><div class="attn-bar__fill" style="width:${(score*100).toFixed(0)}%"></div></div>
+                 <span class="text-accent text-xs font-mono">${score.toFixed(4)}</span>
+               </div>
+             </td>
+           </tr>`
+        ).join('')
+      : '<tr><td colspan="2" class="text-center text-muted py-4">Tidak ada data attention.</td></tr>';
+
+    // Memgraph trace
+    document.getElementById('memgraph-trace').innerHTML =
+      escHtml(result.memgraph_trace || '—').replace(/\n/g, '<br>');
+
+    // Agent trace (visibility into ReAct loop — what tools the LLM called)
+    const agentTrace = result.agent_trace || {};
+    const traceSection = document.getElementById('agent-trace-section');
+    const traceEl = document.getElementById('agent-trace');
+    const userTrace = (agentTrace.user_analyst || []);
+    const merchTrace = (agentTrace.merchant_analyst || []);
+    if (userTrace.length > 0 || merchTrace.length > 0) {
+      traceSection.classList.remove('hidden');
+      const renderAgentEntries = (entries, label) => {
+        if (!entries.length) return `<p class="text-muted">${label}: no tool calls</p>`;
+        return `<p class="text-accent font-semibold mb-1">${label} (${entries.length} steps)</p>` +
+          entries.map(e => {
+            if (e.type === 'tool_call') {
+              const args = typeof e.tool_args === 'string' ? e.tool_args : JSON.stringify(e.tool_args);
+              const res  = typeof e.tool_result === 'string' ? e.tool_result : JSON.stringify(e.tool_result);
+              return `<div class="ml-3 mb-2 text-xs">
+                <span class="badge badge--pending">iter ${e.iteration}</span>
+                <span class="badge badge--accent ml-1">${escHtml(e.tool_name)}</span>
+                <div class="text-muted">args: <span class="text-main">${escHtml(args)}</span></div>
+                <div class="text-muted">result: <span class="text-main">${escHtml(res.slice(0, 200))}</span></div>
+              </div>`;
+            }
+            return `<div class="ml-3 mb-1 text-xs text-muted">[iter ${e.iteration}] ${escHtml(e.reason || e.type || '')}</div>`;
+          }).join('');
+      };
+      traceEl.innerHTML =
+        renderAgentEntries(userTrace, 'User analyst') +
+        renderAgentEntries(merchTrace, 'Merchant analyst');
+    } else {
+      traceSection.classList.add('hidden');
+      traceEl.innerHTML = '';
+    }
+
+    // SAR panel — fetch existing SAR (if any) and wire up buttons.
+    loadSarPanel();
+  }
+
+  // ── SAR Panel ───────────────────────────────────────────────────────────────
+  const SAR_SECTIONS = [
+    { key: 'subject',          label: 'I. Subject' },
+    { key: 'activity_overview', label: 'II. Activity Overview' },
+    { key: 'suspicion_reason',  label: 'III. Suspicion Reason' },
+    { key: 'amount_involved',   label: 'IV. Amount Involved' },
+    { key: 'time_pattern',      label: 'V. Time Pattern' },
+    { key: 'network_analysis',  label: 'VI. Network Analysis' },
+    { key: 'action_taken',      label: 'VII. Action Taken' },
+    { key: 'recommendation',    label: 'VIII. Recommendation' },
+  ];
+
+  async function loadSarPanel() {
+    const statusEl = document.getElementById('sar-status');
+    const fieldsEl = document.getElementById('sar-fields');
+    const btnGen   = document.getElementById('btn-generate-sar');
+    const btnPdf   = document.getElementById('btn-export-pdf');
+    const btnRegen = document.getElementById('btn-regenerate-sar');
+
+    if (!statusEl || !btnGen) return;  // page without SAR panel
+
+    statusEl.textContent = 'Memuat...';
+    fieldsEl.innerHTML = '';
+
+    try {
+      const res = await lynxFetch(`/api/reports/${logId}`, { credentials: 'include' });
+      if (res.status === 404) {
+        statusEl.textContent = 'SAR belum di-generate. Klik tombol untuk membuat.';
+        btnGen.classList.remove('hidden');
+        btnPdf.classList.add('hidden');
+        btnRegen.classList.add('hidden');
+        return;
+      }
+      if (!res.ok) {
+        statusEl.textContent = `Gagal memuat SAR (HTTP ${res.status})`;
+        return;
+      }
+      const report = await res.json();
+      renderSarFields(report.sar || {});
+      statusEl.textContent = report.status === 'failed'
+        ? `Generate sebelumnya gagal: ${report.error_message || 'unknown'}`
+        : `SAR tersedia · generated ${report.generated_at || ''}`;
+      btnGen.classList.add('hidden');
+      btnPdf.classList.remove('hidden');
+      btnPdf.href = `/api/reports/${logId}/pdf`;
+      btnRegen.classList.remove('hidden');
+    } catch (e) {
+      statusEl.textContent = `Error: ${e.message}`;
+    }
+  }
+
+  function renderSarFields(sar) {
+    const fieldsEl = document.getElementById('sar-fields');
+    fieldsEl.innerHTML = SAR_SECTIONS
+      .map(s => `
+        <div class="sar-section">
+          <h4 class="sar-section__label">${s.label}</h4>
+          <div class="sar-section__body">${escHtml(sar[s.key] || '—').replace(/\n/g, '<br>')}</div>
+        </div>
+      `).join('');
+  }
+
+  async function generateSar(force = false) {
+    const statusEl = document.getElementById('sar-status');
+    const btnGen   = document.getElementById('btn-generate-sar');
+    const btnRegen = document.getElementById('btn-regenerate-sar');
+    btnGen.disabled = true;
+    if (btnRegen) btnRegen.disabled = true;
+    statusEl.textContent = force ? 'Regenerate...' : 'Generate SAR (memanggil LLM, 10-30 detik)...';
+
+    try {
+      const res = await lynxFetch(`/api/reports/${logId}`, {
+        method: 'POST',
+        credentials: 'include',
+      });
+      if (res.status === 400) {
+        const body = await res.json().catch(() => ({}));
+        statusEl.textContent = body.detail || 'Jalankan analisis dulu.';
+        return;
+      }
+      if (res.status === 502) {
+        const body = await res.json().catch(() => ({}));
+        statusEl.textContent = `LLM error: ${body.detail || 'server LLM tidak merespons'}`;
+        return;
+      }
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        statusEl.textContent = `Generate gagal (HTTP ${res.status}): ${body.detail || ''}`;
+        return;
+      }
+      const report = await res.json();
+      renderSarFields(report.sar || {});
+      statusEl.textContent = `SAR berhasil di-generate (id=${report.id})`;
+      // swap buttons: hide Generate, show Export + Regenerate
+      btnGen.classList.add('hidden');
+      document.getElementById('btn-export-pdf').classList.remove('hidden');
+      btnRegen.classList.remove('hidden');
+      // refresh href just in case
+      document.getElementById('btn-export-pdf').href = `/api/reports/${logId}/pdf`;
+    } catch (e) {
+      statusEl.textContent = `Error: ${e.message}`;
+    } finally {
+      btnGen.disabled = false;
+      if (btnRegen) btnRegen.disabled = false;
+    }
+  }
+
+  document.getElementById('btn-generate-sar')?.addEventListener('click', () => generateSar(false));
+  document.getElementById('btn-regenerate-sar')?.addEventListener('click', () => {
+    if (confirm('Regenerate SAR? Konten sebelumnya akan ditimpa.')) generateSar(true);
+  });
+
+  // ── GRAPHS ─────────────────────────────────────────────────────────────────
+  async function loadAllGraphs() {
+    const mainGraph     = document.getElementById('tx-main-graph');
+    const userNeighGraph  = document.getElementById('user-neigh-graph');
+    const merchNeighGraph = document.getElementById('merch-neigh-graph');
+
+    [mainGraph, userNeighGraph, merchNeighGraph].forEach(el => {
+      el.innerHTML = '<div class="flex items-center justify-center" style="height:200px;color:var(--text-muted);font-size:12px">Memuat...</div>';
+    });
+
+    try {
+      const txRes = await lynxFetch(`/api/transactions/${logId}`, { credentials: 'include' });
+      const txData = await txRes.json();
+      const uid = txData.user_id;
+      const mname = txData.merchant_name;
+
+      document.getElementById('main-user-id').textContent = uid;
+      document.getElementById('main-merch-name').textContent = mname;
+
+      // Main transaction graph — rendered first so the page is useful immediately.
+      // Other 3 fetches run in parallel below; this also fixes the perceived
+      // "stuck loading" feel (was sequential await × 4).
+      renderZoomGraph(mainGraph, {
+        nodes: [
+          { id: `u_${uid}`,     label: `User_${uid}`,    type: 'user',      fraud_rate: txData.user_fraud_rate || 0 },
+          { id: `m_${mname}`,   label: mname,            type: 'merchant',  fraud_rate: txData.merchant_fraud_rate || 0 },
+        ],
+        edges: [{
+          from: `u_${uid}`, to: `m_${mname}`, weight: 1,
+          is_fraud: txData.prediction_label === 'FRAUD',
+          is_main: true,
+        }]
+      }, uid, mname, uid);
+
+      // Fire all neighborhood queries in parallel — each has its own try/catch
+      // so a slow/dead Memgraph endpoint doesn't block the others.
+      //
+      // IMPORTANT: the backend's /graph/filter routes by `type=user|merchant|full`
+      // and uses `name=` for merchants (not `merchant=`). Without `type=user` both
+      // calls would default to type=full and return the GLOBAL top-10/10 graph —
+      // identical for every transaction.
+      const [userNeigh, merchNeigh, fraudData] = await Promise.all([
+        lynxFetch(`/api/stats/graph/filter?type=user&user_id=${uid}&limit=10`, { credentials: 'include' })
+          .then(r => r.ok ? r.json() : { nodes: [], edges: [] })
+          .catch(() => ({ nodes: [], edges: [] })),
+        lynxFetch(`/api/stats/graph/filter?type=merchant&name=${encodeURIComponent(mname)}&limit=10`, { credentials: 'include' })
+          .then(r => r.ok ? r.json() : { nodes: [], edges: [] })
+          .catch(() => ({ nodes: [], edges: [] })),
+        lynxFetch(`/api/stats/merchant/fraud-sources?merchant=${encodeURIComponent(mname)}`, { credentials: 'include' })
+          .then(r => r.ok ? r.json() : { nodes: [], edges: [] })
+          .catch(() => ({ nodes: [], edges: [] })),
+      ]);
+
+      renderZoomGraph(userNeighGraph, userNeigh, uid, null, uid);
+      renderZoomGraph(merchNeighGraph, merchNeigh, null, mname, uid);
+
+      // Merchant fraud sources — only show if merchant has fraud connections
+      const fraudSection = document.getElementById('merch-fraud-sources-section');
+      const fraudGraphEl = document.getElementById('merch-fraud-graph');
+      document.getElementById('fraud-merch-name').textContent = mname;
+      if (fraudData.nodes && fraudData.nodes.length > 1) {
+        // More than just the merchant node = has fraud users
+        fraudSection.classList.remove('hidden');
+        renderZoomGraph(fraudGraphEl, fraudData, null, mname, uid);
+      } else {
+        fraudSection.classList.add('hidden');
+      }
+    } catch (e) {
+      console.error('[AllGraphs]', e);
+      [mainGraph, userNeighGraph, merchNeighGraph].forEach(el => {
+        el.innerHTML = '<div class="flex items-center justify-center" style="height:200px;color:var(--text-muted);font-size:12px">Gagal memuat graf.</div>';
+      });
+    }
+  }
+
+  function renderZoomGraph(container, graph, mainUserId, mainMerchant, focusUid) {
+    container.innerHTML = '';
+    const nodes = graph.nodes || [];
+    const edges = graph.edges || [];
+
+    if (!nodes.length) {
+      container.innerHTML = '<div class="flex items-center justify-center" style="height:200px;color:var(--text-muted);font-size:12px">Belum ada data.</div>';
+      return;
+    }
+
+    const W = container.clientWidth  || 500;
+    const H = container.clientHeight || 200;
+    if (W < 10) return;
+
+    const svgEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svgEl.setAttribute('width', W);
+    svgEl.setAttribute('height', H);
+    svgEl.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    svgEl.style.display = 'block';
+    container.appendChild(svgEl);
+
+    const svg = d3.select(svgEl);
+
+    const zoom = d3.zoom()
+      .scaleExtent([0.2, 4])
+      .on('zoom', (event) => { g.attr('transform', event.transform); });
+    svg.call(zoom).style('cursor', 'grab');
+
+    const g = svg.append('g');
+
+    const defs = svg.select('defs');
+    defs.append('marker').attr('id', 'arr-main').attr('viewBox', '0 -5 10 10')
+      .attr('refX', 18).attr('refY', 0).attr('markerWidth', 6).attr('markerHeight', 6).attr('orient', 'auto')
+      .append('path').attr('d', 'M0,-5L10,0L0,5').attr('fill', '#f97316');
+    defs.append('marker').attr('id', 'arr-fraud').attr('viewBox', '0 -5 10 10')
+      .attr('refX', 18).attr('refY', 0).attr('markerWidth', 5).attr('markerHeight', 5).attr('orient', 'auto')
+      .append('path').attr('d', 'M0,-5L10,0L0,5').attr('fill', '#ef4444');
+    defs.append('marker').attr('id', 'arr-normal').attr('viewBox', '0 -5 10 10')
+      .attr('refX', 18).attr('refY', 0).attr('markerWidth', 4).attr('markerHeight', 4).attr('orient', 'auto')
+      .append('path').attr('d', 'M0,-5L10,0L0,5').attr('fill', '#6366f1');
+
+    const nodeById = Object.fromEntries(nodes.map(n => [n.id, n]));
+    const validEdges = edges.filter(e => nodeById[e.from] && nodeById[e.to]);
+
+    const mainNodeId = mainUserId ? `u_${mainUserId}` : (mainMerchant ? `m_${mainMerchant}` : null);
+    const centerNode = mainNodeId ? (nodeById[mainNodeId] || nodes[0]) : nodes[0];
+    centerNode.fx = W / 2;
+    centerNode.fy = H / 2;
+
+    const maxRate = Math.max(...nodes.map(n => n.fraud_rate || 0), 0.01);
+    const sizeScale = d3.scaleLinear().domain([0, maxRate]).range([6, mainNodeId ? 18 : 13]);
+    const nodeSize = d => {
+      const base = sizeScale(d.fraud_rate || 0);
+      if (d.id === mainNodeId) return base * 1.6;
+      if (d.type === 'user' && focusUid && d.id === `u_${focusUid}`) return base * 1.3;
+      return base;
+    };
+
+    const simulation = d3.forceSimulation(nodes)
+      .force('link', d3.forceLink(validEdges.map(e => ({
+        source: nodeById[e.from], target: nodeById[e.to], data: e,
+      }))).id(d => d.id).distance(75).strength(0.8))
+      .force('center', d3.forceCenter(W / 2, H / 2).strength(0.06))
+      .force('charge', d3.forceManyBody()
+        .strength(d => d === centerNode ? 0 : -140)
+        .distanceMin(25).distanceMax(180))
+      .force('collide', d3.forceCollide(d => nodeSize(d) + 7))
+      .alphaDecay(0.028);
+
+    const link = g.append('g').selectAll('line')
+      .data(validEdges.map(e => ({ source: nodeById[e.from], target: nodeById[e.to], data: e })))
+      .join('line')
+      .attr('stroke', d => {
+        if (d.data && d.data.is_main) return '#f97316';
+        if (d.data && d.data.is_fraud) return '#ef4444';
+        return '#6366f1';
+      })
+      .attr('stroke-opacity', d => d.data && d.data.is_main ? 0.9 : 0.4)
+      .attr('stroke-width', d => d.data && d.data.is_main ? 3.5 : d.data && d.data.is_fraud ? 2 : 1.5)
+      .attr('marker-end', d => {
+        if (d.data && d.data.is_main) return 'url(#arr-main)';
+        if (d.data && d.data.is_fraud) return 'url(#arr-fraud)';
+        return 'url(#arr-normal)';
+      });
+
+    const node = g.append('g').selectAll('circle')
+      .data(nodes).join('circle')
+      .attr('r', d => nodeSize(d))
+      .attr('fill', d => d.type === 'user'
+        ? ((d.fraud_rate || 0) > 0.5 ? '#ef4444' : (d.fraud_rate || 0) > 0.2 ? '#f59e0b' : '#6366f1')
+        : '#10b981')
+      .attr('fill-opacity', d => d.id === mainNodeId ? 1 : 0.88)
+      .attr('stroke', d => d.id === mainNodeId ? '#fff' : '#e2e8f0')
+      .attr('stroke-width', d => d.id === mainNodeId ? 3 : 1.5)
+      .style('cursor', 'pointer')
+      .call(d3.drag()
+        .on('start', (ev, d) => { if (!ev.active) simulation.alphaTarget(0.3).restart(); d.fx = d.x; d.fy = d.y; })
+        .on('drag',  (ev, d) => { d.fx = ev.x; d.fy = ev.y; })
+        .on('end',   (ev, d) => { if (!ev.active) { simulation.alphaTarget(0); d.fx = null; d.fy = null; } }))
+      .on('mouseover', function(event, d) {
+        d3.select(this).attr('stroke', '#fff').attr('stroke-width', 4);
+        showNodeTip(event, d);
+      })
+      .on('mouseout', function(event, d) {
+        d3.select(this).attr('stroke', d.id === mainNodeId ? '#fff' : '#e2e8f0').attr('stroke-width', d.id === mainNodeId ? 3 : 1.5);
+        hideNodeTip();
+      })
+      .on('click', (event, d) => { event.stopPropagation(); openNodePanel(d); });
+
+    const label = g.append('g').selectAll('text')
+      .data(nodes).join('text')
+      .text(d => d.label || d.id)
+      .attr('font-size', d => d.id === mainNodeId ? '9px' : '7px')
+      .attr('fill', d => d.id === mainNodeId ? '#1e293b' : '#64748b')
+      .attr('font-weight', d => d.id === mainNodeId ? '600' : '400')
+      .attr('text-anchor', 'middle').attr('pointer-events', 'none');
+
+    simulation.on('tick', () => {
+      link
+        .attr('x1', d => Math.max(6, Math.min(W-6, d.source.x)))
+        .attr('y1', d => Math.max(6, Math.min(H-6, d.source.y)))
+        .attr('x2', d => Math.max(6, Math.min(W-6, d.target.x)))
+        .attr('y2', d => Math.max(6, Math.min(H-6, d.target.y)));
+      node
+        .attr('cx', d => Math.max(6, Math.min(W-6, d.x)))
+        .attr('cy', d => Math.max(6, Math.min(H-6, d.y)));
+      label.attr('x', d => d.x).attr('y', d => d.y + nodeSize(d) + 12);
+    });
+  }
+
+  function showNodeTip(event, d) {
+    let tip = document.getElementById('node-tip');
+    if (!tip) {
+      tip = document.createElement('div');
+      tip.id = 'node-tip';
+      tip.style.cssText = 'position:fixed;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-md);padding:8px 12px;font-size:12px;color:var(--text-primary);pointer-events:none;z-index:9999;box-shadow:var(--shadow-md);max-width:240px';
+      document.body.appendChild(tip);
+    }
+    const rate = ((d.fraud_rate || 0) >= 1
+      ? (d.fraud_rate || 0)
+      : (d.fraud_rate || 0) * 100).toFixed(1);
+    const txCount = (d.tx_count != null) ? d.tx_count : '—';
+    tip.innerHTML =
+      `<strong>${escHtml(d.label || d.id)}</strong><br/>` +
+      `Tipe: ${escHtml(d.type)}<br/>` +
+      `Fraud Rate: ${rate}%<br/>` +
+      `Transaksi: ${escHtml(String(txCount))}` +
+      `<div style="margin-top:6px;font-size:10px;color:var(--text-muted)">Klik untuk detail</div>`;
+    tip.style.left = (event.clientX + 12) + 'px';
+    tip.style.top  = (event.clientY - 10) + 'px';
+    tip.style.display = 'block';
+  }
+
+  function hideNodeTip() {
+    const tip = document.getElementById('node-tip');
+    if (tip) tip.style.display = 'none';
+  }
+
+  // ── REVIEW ────────────────────────────────────────────────────────────────
+  async function submitReview(status) {
+    try {
+      const res = await lynxFetch(`/api/transactions/${logId}/review`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ status }),
+      });
+      if (!res.ok) throw new Error('Review failed');
+      const fb = document.getElementById('review-feedback');
+      fb.classList.remove('hidden');
+      fb.className = `mt-4 text-center py-3 rounded-lg font-semibold text-sm ${status === 'approved' ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`;
+      fb.textContent = status === 'approved' ? '✓ Transaksi disetujui' : '✗ Transaksi ditolak';
+      // Redirect to dashboard after review so table shows updated status
+      setTimeout(() => window.location.href = '/static/dashboard.html', 1200);
+    } catch (e) {
+      showToast('Review gagal: ' + e.message, 'error');
+    }
+  }
+
+  function escHtml(str) {
+    if (!str && str !== 0) return '';
+    return String(str)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;').replace(/`/g, '&#96;');
+  }
+
+  // ── PRINT ──────────────────────────────────────────────────────────────
+  function printTransaction() {
+    const page = document.getElementById('print-page');
+    page.style.display = 'block';
+
+    document.getElementById('print-tx-id').textContent =
+      'Transaksi #' + (logId || '—');
+    document.getElementById('print-timestamp').textContent =
+      document.getElementById('nav-tx-meta').textContent || '—';
+    document.getElementById('print-date').textContent =
+      'Dicetak: ' + new Date().toLocaleString('id-ID');
+
+    const statCardValues = {
+      confidence: document.getElementById('stat-confidence')?.textContent || '—',
+      userFr:     document.getElementById('stat-user-fr')?.textContent     || '—',
+      userId:     document.getElementById('stat-user')?.textContent         || '—',
+      merchant:   document.getElementById('stat-merchant')?.textContent    || '—',
+      merchFr:    document.getElementById('stat-merch-fr')?.textContent    || '—',
+      risk:       document.getElementById('risk-badge')?.textContent        || '—',
+    };
+    document.getElementById('print-stats').innerHTML = Object.entries(statCardValues)
+      .map(([k, v]) => `
+        <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;padding:12px">
+          <p style="font-size:10px;color:#94A3B8;text-transform:uppercase;margin:0">${k}</p>
+          <p style="font-size:16px;font-weight:600;margin:4px 0 0;color:#0F1629">${v}</p>
+        </div>`)
+      .join('');
+
+    const originalFields = document.getElementById('tx-fields');
+    document.getElementById('print-fields').innerHTML = originalFields ? originalFields.innerHTML : '';
+
+    document.getElementById('print-analysis').innerHTML = `
+      <p style="font-size:12px;font-weight:600;color:#64748B;margin-bottom:8px">LAPORAN AI</p>
+      <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;padding:16px;font-size:12px;line-height:1.6">
+        ${document.getElementById('explanation-text')?.innerHTML || '—'}
+      </div>`;
+
+    const graphEl = document.getElementById('tx-main-graph');
+    const printGraph = document.getElementById('print-graph');
+    if (graphEl) {
+      const svgEl = graphEl.querySelector('svg');
+      if (svgEl) {
+        const clone = svgEl.cloneNode(true);
+        clone.style.width = '100%';
+        clone.style.height = '300px';
+        printGraph.innerHTML = '';
+        printGraph.appendChild(clone);
+      } else {
+        printGraph.innerHTML = '<p style="text-align:center;color:#94A3B8;padding:40px;font-size:12px">Graf belum dirender</p>';
+      }
+    }
+
+    const traceEl = document.getElementById('memgraph-trace');
+    document.getElementById('print-trace').innerHTML = `
+      <p style="font-size:12px;font-weight:600;color:#64748B;margin-bottom:8px">GRAPH TRACE (MEMGRAPH)</p>
+      <pre style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;padding:12px;font-size:11px;font-family:monospace;white-space:pre-wrap;color:#334155;max-height:150px;overflow:auto">${traceEl?.textContent || '—'}</pre>`;
+
+    window.print();
+    setTimeout(() => { page.style.display = 'none'; }, 500);
+  }
+
+  // ── NODE DETAIL MODAL (graph click) ────────────────────────────────
+  async function openNodePanel(d) {
+    let panel = document.getElementById('node-panel');
+    if (!panel) {
+      panel = document.createElement('div');
+      panel.id = 'node-panel';
+      panel.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(15,22,41,0.4);backdrop-filter:blur(4px)';
+      panel.innerHTML =
+        `<div id="node-panel-card" style="background:#fff;border-radius:16px;max-width:700px;width:95vw;max-height:90vh;overflow-y:auto;box-shadow:0 25px 50px -12px rgba(0,0,0,0.25);position:relative">` +
+          `<div style="position:sticky;top:0;background:#fff;border-bottom:1px solid #E2E8F0;padding:16px 24px;display:flex;justify-content:space-between;align-items:center;border-radius:16px 16px 0 0">` +
+            `<div><h3 id="node-panel-title" style="font-weight:600;color:#0F1629">Detail Node</h3><p id="node-panel-subtitle" style="font-size:12px;color:#94A3B8;margin-top:2px"></p></div>` +
+            `<button onclick="closeNodePanel()" style="width:32px;height:32px;border-radius:8px;border:none;background:transparent;color:#64748B;font-size:20px;cursor:pointer">&times;</button>` +
+          `</div>` +
+          `<div id="node-panel-body" style="padding:20px 24px;font-size:14px;color:#64748B">Memuat…</div>` +
+        `</div>`;
+      document.body.appendChild(panel);
+    } else {
+      panel.style.display = 'flex';
+    }
+    document.getElementById('node-panel-title').textContent = d.label || d.id;
+    const rate = ((d.fraud_rate || 0) >= 1
+      ? (d.fraud_rate || 0)
+      : (d.fraud_rate || 0) * 100).toFixed(1);
+    document.getElementById('node-panel-subtitle').innerHTML =
+      `${escHtml(d.type)} · ` +
+      `<span style="color:${rate > 50 ? '#ef4444' : rate > 20 ? '#f59e0b' : '#10b981'};font-weight:500">${rate}% fraud rate</span>`;
+    const bodyEl = document.getElementById('node-panel-body');
+    bodyEl.innerHTML = '<div style="text-align:center;padding:24px;color:#94A3B8">Memuat…</div>';
+    try {
+      const res = await fetch(`/api/stats/node-detail/${encodeURIComponent(d.id)}?limit=20`, { credentials: 'include' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      if (data.error) throw new Error(data.error);
+      renderNodePanelTx(bodyEl, data);
+    } catch (e) {
+      bodyEl.innerHTML = `<div style="text-align:center;padding:24px;color:#ef4444">Gagal: ${escHtml(e.message || String(e))}</div>`;
+    }
+  }
+  function closeNodePanel() {
+    const p = document.getElementById('node-panel');
+    if (p) p.style.display = 'none';
+  }
+  function renderNodePanelTx(bodyEl, data) {
+    const rows = (data && data.recent_transactions) || [];
+    const heading = data.type === 'user'
+      ? `Recent transactions for User ${escHtml(String(data.user_id))}`
+      : `Recent transactions for Merchant ${escHtml(data.merchant_name || '')}`;
+    if (!rows.length) {
+      bodyEl.innerHTML = `<p style="font-weight:500;color:#0F1629;margin-bottom:12px">${heading}</p><div style="text-align:center;padding:24px;color:#94A3B8">Tidak ada transaksi.</div>`;
+      return;
+    }
+    const fmtAmount = (n) => n == null ? '—' : '$' + Number(n).toFixed(2);
+    const fmtTime = (ts) => {
+      if (!ts) return '—';
+      try { return new Date(ts).toLocaleString('id-ID', { hour12: false }); }
+      catch { return String(ts); }
+    };
+    bodyEl.innerHTML =
+      `<p style="font-weight:500;color:#0F1629;margin-bottom:12px">${heading}</p>` +
+      `<div style="overflow:hidden;border-radius:8px;border:1px solid #E2E8F0">` +
+        `<table style="width:100%;font-size:13px;border-collapse:collapse">` +
+          `<thead style="background:#F8FAFC"><tr style="border-bottom:1px solid #E2E8F0">` +
+            `<th style="padding:8px 12px;text-align:left;font-size:11px;color:#94A3B8;font-weight:500">Waktu</th>` +
+            (data.type === 'user'
+              ? `<th style="padding:8px 12px;text-align:left;font-size:11px;color:#94A3B8;font-weight:500">Merchant</th>`
+              : `<th style="padding:8px 12px;text-align:left;font-size:11px;color:#94A3B8;font-weight:500">User</th>`) +
+            `<th style="padding:8px 12px;text-align:right;font-size:11px;color:#94A3B8;font-weight:500">Amount</th>` +
+            `<th style="padding:8px 12px;text-align:center;font-size:11px;color:#94A3B8;font-weight:500">Status</th>` +
+          `</tr></thead>` +
+          `<tbody>` +
+            rows.map(r => {
+              const fraud = (r.prediction_label === 'FRAUD' || r.review_status === 'rejected' || r.is_fraud === true || r.is_fraud === 1);
+              const cp = data.type === 'user' ? r.merchant_name : r.user_id;
+              const badge = fraud
+                ? `<span style="padding:2px 8px;border-radius:999px;font-size:10px;font-weight:700;background:rgba(239,68,68,0.1);color:#ef4444;border:1px solid rgba(239,68,68,0.3)">FRAUD</span>`
+                : `<span style="padding:2px 8px;border-radius:999px;font-size:10px;font-weight:700;background:rgba(16,185,129,0.1);color:#10b981;border:1px solid rgba(16,185,129,0.3)">OK</span>`;
+              return `<tr style="border-top:1px solid #E2E8F0;color:#0F1629">` +
+                `<td style="padding:8px 12px;font-size:12px;color:#64748B">${escHtml(fmtTime(r.timestamp))}</td>` +
+                `<td style="padding:8px 12px;font-size:12px">${escHtml(String(cp ?? '—'))}</td>` +
+                `<td style="padding:8px 12px;font-size:12px;text-align:right;font-weight:500">${escHtml(fmtAmount(r.amount))}</td>` +
+                `<td style="padding:8px 12px;text-align:center">${badge}</td>` +
+              `</tr>`;
+            }).join('') +
+          `</tbody>` +
+        `</table>` +
+      `</div>`;
+  }
+  </script>
+</body>
+</html>

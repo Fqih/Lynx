@@ -1,0 +1,295 @@
+/* ============================================================
+   LYNX — Base Styles
+   Shared navigation, cards, utilities
+   ============================================================ */
+
+/* ── Navbar ─────────────────────────────────────────────── */
+.lynx-nav {
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--lynx-border, #E2E8F0);
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  box-shadow: 0 1px 3px rgba(15, 22, 41, 0.04);
+}
+
+.lynx-nav-link {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #64748B;
+  text-decoration: none;
+  transition: all 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  border: 1px solid transparent;
+}
+.lynx-nav-link:hover {
+  color: #0F1629;
+  background: #F4F6FB;
+}
+.lynx-nav-link.active {
+  color: #3730A3;
+  background: #EEF2FF;
+  border-color: #C7D2FE;
+  font-weight: 600;
+}
+
+/* ── Cards ───────────────────────────────────────────────── */
+.lynx-card {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 14px;
+  box-shadow: 0 1px 3px rgba(15,22,41,0.06), 0 1px 2px rgba(15,22,41,0.04);
+  overflow: hidden;
+  transition: box-shadow 200ms ease;
+}
+.lynx-card:hover {
+  box-shadow: 0 4px 6px rgba(15,22,41,0.07), 0 2px 4px rgba(15,22,41,0.06);
+}
+.lynx-card__header {
+  padding: 18px 24px 14px;
+  border-bottom: 1px solid #F4F6FB;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.lynx-card__title {
+  font-family: 'DM Serif Display', Georgia, serif;
+  font-size: 15px;
+  color: #0F1629;
+  letter-spacing: -0.01em;
+}
+.lynx-card__body { padding: 24px; }
+
+/* ── Stat Cards ──────────────────────────────────────────── */
+.lynx-stat-card {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 14px;
+  padding: 20px 22px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  box-shadow: 0 1px 3px rgba(15,22,41,0.05);
+  transition: all 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  cursor: default;
+}
+.lynx-stat-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(15,22,41,0.1);
+  border-color: #C7D2FE;
+}
+.lynx-stat-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.lynx-stat-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: #94A3B8;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 4px;
+}
+.lynx-stat-value {
+  font-family: 'DM Serif Display', Georgia, serif;
+  font-size: 26px;
+  color: #0F1629;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+/* ── Badges ──────────────────────────────────────────────── */
+.lynx-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  border: 1px solid transparent;
+}
+.lynx-badge--safe {
+  background: #ECFDF5; color: #059669; border-color: #A7F3D0;
+}
+.lynx-badge--fraud {
+  background: #FEF2F2; color: #DC2626; border-color: #FECACA;
+}
+.lynx-badge--warning {
+  background: #FFFBEB; color: #D97706; border-color: #FDE68A;
+}
+.lynx-badge--pending {
+  background: #EEF2FF; color: #3730A3; border-color: #C7D2FE;
+}
+.lynx-badge--info {
+  background: #F8FAFC; color: #64748B; border-color: #E2E8F0;
+}
+
+/* ── Form Elements ───────────────────────────────────────── */
+.lynx-input {
+  width: 100%;
+  padding: 10px 14px;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 8px;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 14px;
+  color: #0F1629;
+  outline: none;
+  transition: all 150ms ease;
+}
+.lynx-input:focus {
+  border-color: #3730A3;
+  box-shadow: 0 0 0 3px rgba(55, 48, 163, 0.1);
+  background: #FFFFFF;
+}
+.lynx-input::placeholder { color: #94A3B8; }
+
+.lynx-select {
+  padding: 8px 32px 8px 14px;
+  background: #F8FAFC url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2364748B'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'/%3E%3C/svg%3E") right 10px center / 16px no-repeat;
+  border: 1px solid #E2E8F0;
+  border-radius: 8px;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 13px;
+  color: #0F1629;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+}
+.lynx-select:focus {
+  border-color: #3730A3;
+  box-shadow: 0 0 0 3px rgba(55, 48, 163, 0.1);
+  outline: none;
+}
+
+/* ── Buttons ─────────────────────────────────────────────── */
+.lynx-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 20px;
+  border-radius: 8px;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 150ms cubic-bezier(0.16, 1, 0.3, 1);
+  border: 1px solid transparent;
+  text-decoration: none;
+}
+.lynx-btn--primary {
+  background: #3730A3; color: #fff;
+  box-shadow: 0 1px 2px rgba(55,48,163,0.25);
+}
+.lynx-btn--primary:hover {
+  background: #312E81;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(55,48,163,0.3);
+}
+.lynx-btn--primary:active { transform: translateY(0); }
+
+.lynx-btn--ghost {
+  background: transparent; color: #64748B;
+  border-color: #E2E8F0;
+}
+.lynx-btn--ghost:hover {
+  background: #F4F6FB; color: #0F1629; border-color: #CBD5E1;
+}
+
+.lynx-btn--sm {
+  padding: 6px 14px;
+  font-size: 12px;
+}
+
+/* ── Table ───────────────────────────────────────────────── */
+.lynx-table-wrap {
+  overflow-x: auto;
+  border-radius: 14px;
+  border: 1px solid #E2E8F0;
+}
+.lynx-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.lynx-table thead tr {
+  background: #F8FAFC;
+  border-bottom: 1px solid #E2E8F0;
+}
+.lynx-table th {
+  padding: 12px 16px;
+  text-align: left;
+  font-size: 11px;
+  font-weight: 600;
+  color: #94A3B8;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+.lynx-table td {
+  padding: 14px 16px;
+  border-bottom: 1px solid #F4F6FB;
+  color: #0F1629;
+  vertical-align: middle;
+}
+.lynx-table tbody tr {
+  transition: background 150ms ease;
+}
+.lynx-table tbody tr:hover { background: #F8FAFC; }
+.lynx-table tbody tr:last-child td { border-bottom: none; }
+
+/* ── Progress bar ─────────────────────────────────────────── */
+.lynx-progress {
+  height: 5px;
+  background: #EFF2F8;
+  border-radius: 9999px;
+  overflow: hidden;
+}
+.lynx-progress__fill {
+  height: 100%;
+  border-radius: 9999px;
+  transition: width 600ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* ── Animations ──────────────────────────────────────────── */
+@keyframes fadeSlideIn {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.5; }
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.lynx-animate-in {
+  animation: fadeSlideIn 400ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.lynx-spinner {
+  width: 16px; height: 16px;
+  border: 2px solid rgba(255,255,255,0.3);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin 600ms linear infinite;
+}
+
+/* ── Misc utilities ──────────────────────────────────────── */
+.text-mono { font-family: 'JetBrains Mono', 'Fira Code', monospace; }
+.truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
