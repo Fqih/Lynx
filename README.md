@@ -1,4 +1,8 @@
-# Lynx
+<p align="center">
+  <img src="docs/assets/logo.png" alt="Lynx logo" width="160">
+</p>
+
+<h1 align="center">Lynx</h1>
 
 [![CI](https://github.com/Fqih/Lynx/actions/workflows/ci.yml/badge.svg)](https://github.com/Fqih/Lynx/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
