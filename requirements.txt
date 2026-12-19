@@ -4,7 +4,7 @@ python-jose
 prometheus-fastapi-instrumentator
 openai==1.0.0
 torch==2.5.1
-torch-geometric==2.6.1
+torch-geometric==2.8.1
 fastapi
 uvicorn[standard]
 python-multipart
