@@ -2,14 +2,23 @@ name: CI
 
 on:
   push:
-    branches: [main, agentic-xai, checkpoint]
+    branches: [main]
   pull_request:
-    branches: [main, agentic-xai]
+    branches: [main]
 
 jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: pw
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s
+          --health-timeout 5s --health-retries 10
 
     steps:
       - uses: actions/checkout@v4
@@ -49,6 +58,7 @@ jobs:
           MEMGRAPH_USER: test
           MEMGRAPH_PASSWORD: test
           DEEPSEEK_API_KEY: sk-test
+          LYNX_TEST_PG_DSN: postgresql://postgres:pw@localhost:5432/postgres
         run: uv run pytest tests/ -v --tb=short
 
   lint:
@@ -70,6 +80,21 @@ jobs:
 
       - name: Run ruff (format check)
         run: ruff format --check .
+
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Audit locked dependencies
+        run: |
+          pip install uv pip-audit
+          uv export --frozen --no-dev --no-hashes -o /tmp/req.txt
+          pip-audit -r /tmp/req.txt --no-deps --disable-pip || true
 
   docker-build:
     runs-on: ubuntu-latest

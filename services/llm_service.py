@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import json
 import os
+from types import SimpleNamespace
 import time
 import traceback
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeoutError
@@ -43,14 +44,17 @@ load_dotenv()
 
 # ── Configuration ─────────────────────────────────────────────────────────────
 
-DEEPSEEK_API_KEY = os.getenv("DEEPSEEK_API_KEY")
-if not DEEPSEEK_API_KEY:
-    raise EnvironmentError("DEEPSEEK_API_KEY tidak ditemukan di environment variable")
+# Any OpenAI-compatible endpoint works (DeepSeek by default). DEEPSEEK_* names
+# are still honoured so existing deployments keep working.
+LLM_MODE = os.getenv("LLM_MODE", "live").lower()  # "live" or "mock" (offline, no key needed)
+LLM_API_KEY = os.getenv("LLM_API_KEY") or os.getenv("DEEPSEEK_API_KEY")
+DEEPSEEK_API_KEY = LLM_API_KEY  # backward-compatible alias
+LLM_BASE_URL = os.getenv("LLM_BASE_URL", "https://api.deepseek.com/v1")
 
 # Cheap/fast model for analyst agents (supports function calling)
-AGENT_MODEL = os.getenv("DEEPSEEK_AGENT_MODEL", "deepseek-chat")
+AGENT_MODEL = os.getenv("LLM_AGENT_MODEL") or os.getenv("DEEPSEEK_AGENT_MODEL", "deepseek-chat")
 # Reasoning model for the final synthesis step
-SYNTH_MODEL = os.getenv("DEEPSEEK_SYNTH_MODEL", "deepseek-reasoner")
+SYNTH_MODEL = os.getenv("LLM_SYNTH_MODEL") or os.getenv("DEEPSEEK_SYNTH_MODEL", "deepseek-reasoner")
 
 LLM_TIMEOUT_SECONDS = 30  # wall-clock cap per agent loop
 MAX_AGENT_ITERATIONS = 5  # ReAct step cap
@@ -331,11 +335,40 @@ _http_client = httpx.Client(trust_env=False, timeout=60.0)
 
 
 def _get_client() -> OpenAI:
+    if not LLM_API_KEY:
+        raise EnvironmentError(
+            "LLM_API_KEY (or DEEPSEEK_API_KEY) is not set; use LLM_MODE=mock to run offline"
+        )
     return OpenAI(
-        api_key=DEEPSEEK_API_KEY,
-        base_url="https://api.deepseek.com/v1",
+        api_key=LLM_API_KEY,
+        base_url=LLM_BASE_URL,
         http_client=_http_client,
     )
+
+
+_MOCK_SECTIONS = (
+    "SUBJECT",
+    "ACTIVITY_OVERVIEW",
+    "SUSPICION_REASON",
+    "AMOUNT_INVOLVED",
+    "TIME_PATTERN",
+    "NETWORK_ANALYSIS",
+    "ACTION_TAKEN",
+    "RECOMMENDATION",
+)
+
+
+def _mock_response(caller: str) -> Any:
+    """Deterministic stand-in for an LLM reply (LLM_MODE=mock). No network."""
+    if "sar" in caller.lower():
+        text = "\n\n".join(f"## {name}\n[mock] Placeholder text." for name in _MOCK_SECTIONS)
+    else:
+        text = (
+            "[mock] Penjelasan contoh: LLM_MODE=mock aktif, sehingga tidak ada panggilan "
+            "ke penyedia LLM. Atur LLM_MODE=live dan LLM_API_KEY untuk penjelasan nyata."
+        )
+    message = SimpleNamespace(content=text, tool_calls=None)
+    return SimpleNamespace(choices=[SimpleNamespace(message=message)], usage=None)
 
 
 def _call_chat(
@@ -364,6 +397,9 @@ def _call_chat(
     if tools:
         kwargs["tools"] = tools
         kwargs["tool_choice"] = "auto"
+
+    if LLM_MODE == "mock":
+        return _mock_response(caller)
 
     started = time.perf_counter()
     prompt = completion = 0

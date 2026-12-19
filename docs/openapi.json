@@ -1,0 +1,2122 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Lynx API",
+    "description": "GAT-based fraud detection with Memgraph + DeepSeek Agentic XAI",
+    "version": "2.0.0"
+  },
+  "paths": {
+    "/metrics": {
+      "get": {
+        "summary": "Metrics",
+        "description": "Endpoint that serves Prometheus metrics.",
+        "operationId": "metrics_metrics_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/": {
+      "get": {
+        "summary": "Serve Login",
+        "operationId": "serve_login__get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "summary": "Health Check",
+        "operationId": "health_check_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/demo": {
+      "get": {
+        "summary": "Serve Demo",
+        "operationId": "serve_demo_demo_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/dashboard": {
+      "get": {
+        "summary": "Serve Dashboard",
+        "operationId": "serve_dashboard_dashboard_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/monitoring": {
+      "get": {
+        "summary": "Serve Monitoring",
+        "operationId": "serve_monitoring_monitoring_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/audit": {
+      "get": {
+        "summary": "Serve Audit",
+        "operationId": "serve_audit_audit_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/transactions/{log_id}": {
+      "get": {
+        "summary": "Serve Transaction Detail",
+        "description": "Transaction detail page — URL is /transactions/{log_id} as built by\naudit.html row links. The page reads log_id from window.location.pathname.",
+        "operationId": "serve_transaction_detail_transactions__log_id__get",
+        "parameters": [
+          {
+            "name": "log_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Log Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/transaction/{log_id}": {
+      "get": {
+        "summary": "Serve Transaction Detail Alt",
+        "description": "Alias /transaction/{log_id} (singular) — same page, in case anyone\nnavigates without the trailing 's'.",
+        "operationId": "serve_transaction_detail_alt_transaction__log_id__get",
+        "parameters": [
+          {
+            "name": "log_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Log Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Login",
+        "description": "Authenticate user and set JWT cookie. Rate-limited per IP.",
+        "operationId": "login_api_auth_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Logout",
+        "description": "Invalidate the auth cookie. POST (not GET) to avoid CSRF amplification.",
+        "operationId": "logout_api_auth_logout_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/me": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Me",
+        "description": "Return current user info from JWT cookie.",
+        "operationId": "me_api_auth_me_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/transactions/submit": {
+      "post": {
+        "tags": [
+          "transactions"
+        ],
+        "summary": "Submit Transaction",
+        "description": "Submit transaksi baru dari demo user. Submit = kirim saja.\n\nUser intent: the demo UI should be able to fill + submit a form\ninstantly and move on to the next entry. Heavy work (Memgraph sync,\nGAT inference, DeepSeek LLM explanation) MUST NOT block the submit\nresponse.\n\nWhat runs synchronously here:\n  1. Auth check (cheap).\n  2. ONE Postgres INSERT into `log_current` to reserve a `log_id`\n     (~5ms on Azure PG; the only thing the request must do before\n     returning so the polling client has a stable identifier).\n\nEverything else — fetching `user_tx_count` + `merchant_fraud_rate`,\nMemgraph sync, GAT inference, saliency/attention, LLM explanation,\npersisting back to `log_current` — runs in a single `BackgroundTask`\nvia `_submit_pipeline_bg`. The browser gets the response before any\nof it begins.",
+        "operationId": "submit_transaction_api_transactions_submit_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/transactions/unread": {
+      "get": {
+        "tags": [
+          "transactions"
+        ],
+        "summary": "Get Unread",
+        "operationId": "get_unread_api_transactions_unread_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/transactions/all": {
+      "get": {
+        "tags": [
+          "transactions"
+        ],
+        "summary": "Get All",
+        "description": "Paginated: page=1&per_page=100 default. Max per_page=500.",
+        "operationId": "get_all_api_transactions_all_get",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 100,
+              "title": "Per Page"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/transactions/{log_id}": {
+      "get": {
+        "tags": [
+          "transactions"
+        ],
+        "summary": "Get Transaction",
+        "operationId": "get_transaction_api_transactions__log_id__get",
+        "parameters": [
+          {
+            "name": "log_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Log Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/transactions/{log_id}/analyze": {
+      "post": {
+        "tags": [
+          "transactions"
+        ],
+        "summary": "Analyze Transaction",
+        "description": "GAT inference → saliency → attention → LLM → simpan ke DB.\n\nCached: kalau `log_current` sudah punya prediction_label + saliency_json +\nattention_json + agent_trace_json + ai_explanation, langsung kembalikan\ndari DB tanpa inference/LLM (DeepSeek ~30-60s). Override dengan `?force=true`.",
+        "operationId": "analyze_transaction_api_transactions__log_id__analyze_post",
+        "parameters": [
+          {
+            "name": "log_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Log Id"
+            }
+          },
+          {
+            "name": "force",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Force"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/transactions/{log_id}/review": {
+      "patch": {
+        "tags": [
+          "transactions"
+        ],
+        "summary": "Review Transaction",
+        "description": "ACC atau REJECT transaksi medium risk.",
+        "operationId": "review_transaction_api_transactions__log_id__review_patch",
+        "parameters": [
+          {
+            "name": "log_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Log Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/stats/overview": {
+      "get": {
+        "tags": [
+          "stats"
+        ],
+        "summary": "Get Overview",
+        "description": "Return summary stats + daily fraud/non-fraud counts (last 7 days).",
+        "operationId": "get_overview_api_stats_overview_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/stats/graph/track/{user_id}": {
+      "get": {
+        "tags": [
+          "stats"
+        ],
+        "summary": "Get Graph Track User",
+        "description": "Track user specific — semua transaksi dan merchant yang terhubung dengan user ini.",
+        "operationId": "get_graph_track_user_api_stats_graph_track__user_id__get",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "User Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/stats/fraud-graph": {
+      "get": {
+        "tags": [
+          "stats"
+        ],
+        "summary": "Get Fraud Graph",
+        "description": "Full fraud graph for the dashboard.\n\nThe user wants the DEFAULT view (no filters, just browsing) to be fast —\n\"secara default nampilin semua graph dari log current\". So:\n\n  - Default (`source=log_current`, no filters active): read straight from\n    Postgres `log_current` (last `days` days). Skips Memgraph entirely\n    so a slow graph doesn't block the dashboard.\n  - Filtered view (any of min_fraud_rate/min_tx_count/hour window is\n    narrowed): use the full `transactions` history so the filter has the\n    largest sample to draw from.\n  - Memgraph is reserved for callers that explicitly pass\n    `source=memgraph` (e.g. admin/debug endpoints) so a hung Memgraph\n    container can never make the dashboard unresponsive again.\n\nFilters:\n  - min_fraud_rate: only include nodes with fraud_rate >= this (0..1)\n  - min_tx_count:   only include nodes with at least this many transactions\n  - limit:          top-N users + top-N merchants (default 10)\n  - hour_min/max:   restrict underlying transactions to a time-of-day window\n                    (0..23). NULL/omitted means no time filter.\n  - days:           for the log_current default view, how many days back\n                    to look (default 7). Ignored when filters are active.\n  - source:         \"log_current\" (default) or \"memgraph\".",
+        "operationId": "get_fraud_graph_api_stats_fraud_graph_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 10,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "min_fraud_rate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "default": 0.0,
+              "title": "Min Fraud Rate"
+            }
+          },
+          {
+            "name": "min_tx_count",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 1,
+              "title": "Min Tx Count"
+            }
+          },
+          {
+            "name": "hour_min",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hour Min"
+            }
+          },
+          {
+            "name": "hour_max",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hour Max"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 7,
+              "title": "Days"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "log_current",
+              "title": "Source"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/stats/node-detail/{node_id}": {
+      "get": {
+        "tags": [
+          "stats"
+        ],
+        "summary": "Get Node Detail",
+        "description": "Detail panel data for a clicked graph node.\n\n`node_id` follows the convention used by `get_full_fraud_graph`:\n  - `u_<user_id>` → user node → recent transactions for that user\n  - `m_<merchant>` → merchant node → recent transactions for that merchant\n\nBacked by Postgres (log_current + transactions) so it works even when\nMemgraph is empty / freshly-restored.",
+        "operationId": "get_node_detail_api_stats_node_detail__node_id__get",
+        "parameters": [
+          {
+            "name": "node_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Node Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 20,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/stats/user-summary": {
+      "get": {
+        "tags": [
+          "stats"
+        ],
+        "summary": "Get Top Users Summary",
+        "description": "Top N users with fraud rate + top merchant connections.\n\nTries Memgraph first; falls back to Postgres `transactions` when Memgraph\nis empty / freshly-restored so the dashboard never shows \"Tidak ada data\".",
+        "operationId": "get_top_users_summary_api_stats_user_summary_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 10,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "user_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "User Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/stats/merchant-summary": {
+      "get": {
+        "tags": [
+          "stats"
+        ],
+        "summary": "Get Top Merchants Summary",
+        "description": "Top N merchants with fraud rate + top user sources.\n\nTries Memgraph first; falls back to Postgres `transactions` when Memgraph\nis empty / freshly-restored.",
+        "operationId": "get_top_merchants_summary_api_stats_merchant_summary_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 10,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/stats/graph/filter": {
+      "get": {
+        "tags": [
+          "stats"
+        ],
+        "summary": "Get Graph Filter",
+        "description": "Unified graph filter by type: user, merchant, or full.\n\n`type=user` goes straight to Postgres (single-CTE path in\n`db_service.get_user_graph_from_db`). Skipping the Memgraph-first /\nPostgres-fallback handshake is a deliberate latency fix: a cold Memgraph\ncontainer used to serialize a timeout before this endpoint returned, even\nthough the Postgres single-CTE path is already < 300ms. The legacy\nfallback branch is kept (and tested) for when Memgraph becomes a hard\nsource-of-truth again.\n\n`type=merchant` keeps the Memgraph-first behaviour (it is fast when warm\nand we use it for graph traversal features Memgraph does well).\n\n`type=full` still uses Memgraph by default — the main overview graph has\n`/fraud-graph` for explicit Postgres sourcing.",
+        "operationId": "get_graph_filter_api_stats_graph_filter_get",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "full",
+              "title": "Type"
+            }
+          },
+          {
+            "name": "user_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "User Id"
+            }
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/stats/merchant/fraud-sources": {
+      "get": {
+        "tags": [
+          "stats"
+        ],
+        "summary": "Get Merchant Fraud Sources",
+        "description": "Return fraud-only graph: merchant + users marked as FRAUD who transacted with it.\nUsed in transaction detail to show where a merchant's money comes from.",
+        "operationId": "get_merchant_fraud_sources_api_stats_merchant_fraud_sources_get",
+        "parameters": [
+          {
+            "name": "merchant",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Merchant"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/stats/search/users": {
+      "get": {
+        "tags": [
+          "stats"
+        ],
+        "summary": "Search Users",
+        "description": "Search users by query string using Memgraph.",
+        "operationId": "search_users_api_stats_search_users_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Q"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 10,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/stats/search/merchants": {
+      "get": {
+        "tags": [
+          "stats"
+        ],
+        "summary": "Search Merchants",
+        "description": "Search merchants by query string using Memgraph.",
+        "operationId": "search_merchants_api_stats_search_merchants_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Q"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 10,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/stats/users-list": {
+      "get": {
+        "tags": [
+          "stats"
+        ],
+        "summary": "Get Users List",
+        "description": "Return list of all users in users table for dropdown.",
+        "operationId": "get_users_list_api_stats_users_list_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 100,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/stats/merchants-list": {
+      "get": {
+        "tags": [
+          "stats"
+        ],
+        "summary": "Get Merchants List",
+        "description": "Return list of all merchants in merchants table for dropdown.",
+        "operationId": "get_merchants_list_api_stats_merchants_list_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 100,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/stats/sync-fraud-edges": {
+      "post": {
+        "tags": [
+          "stats"
+        ],
+        "summary": "Sync Fraud Edges",
+        "description": "Bulk sync all FRAUD edges from PostgreSQL to Memgraph.\nScans transactions table for is_fraud=1 and marks each edge in Memgraph.",
+        "operationId": "sync_fraud_edges_api_stats_sync_fraud_edges_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/monitoring/metrics": {
+      "get": {
+        "tags": [
+          "monitoring"
+        ],
+        "summary": "Get Prometheus Raw Metrics",
+        "description": "Endpoint tempat Prometheus melakukan scraping data mentah metrik aplikasi.",
+        "operationId": "get_prometheus_raw_metrics_api_monitoring_metrics_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/monitoring/dashboard": {
+      "get": {
+        "tags": [
+          "monitoring"
+        ],
+        "summary": "Get Monitoring Dashboard Data",
+        "description": "Return aggregated monitoring metrics untuk UI Dashboard.\n\nArgs:\n    source: \"auto\" (default — Prometheus if reachable, else DB fallback),\n            \"prometheus\" (force Prometheus, 503 if unreachable),\n            \"database\" (force DB-computed metrics, skip Prometheus).",
+        "operationId": "get_monitoring_dashboard_data_api_monitoring_dashboard_get",
+        "parameters": [
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "auto",
+              "title": "Source"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/generate/sample": {
+      "post": {
+        "tags": [
+          "generate"
+        ],
+        "summary": "Generate Sample",
+        "description": "Generate 1 synthetic transaction sample dari CTGAN.\n\nArgs:\n    body.label: \"fraud\" | \"non_fraud\" | \"medium\"\n\nReturns:\n    Form-ready dict + hint_label",
+        "operationId": "generate_sample_api_generate_sample_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/model/status": {
+      "get": {
+        "tags": [
+          "model"
+        ],
+        "summary": "Get Model Status",
+        "description": "Return model metadata: version, last trained, drift score, architecture.",
+        "operationId": "get_model_status_api_model_status_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/audit/reviewers": {
+      "get": {
+        "tags": [
+          "audit"
+        ],
+        "summary": "Get Reviewers",
+        "description": "Distinct reviewed_by values; cached 5 min in-process.",
+        "operationId": "get_reviewers_api_audit_reviewers_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/audit/transactions": {
+      "get": {
+        "tags": [
+          "audit"
+        ],
+        "summary": "Get Transactions",
+        "operationId": "get_transactions_api_audit_transactions_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "name": "risk_level",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Risk Level"
+            }
+          },
+          {
+            "name": "prediction_label",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Prediction Label"
+            }
+          },
+          {
+            "name": "review_status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Review Status"
+            }
+          },
+          {
+            "name": "reviewer",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reviewer"
+            }
+          },
+          {
+            "name": "date_from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date From"
+            }
+          },
+          {
+            "name": "date_to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date To"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 50,
+              "title": "Per Page"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/audit/export.csv": {
+      "get": {
+        "tags": [
+          "audit"
+        ],
+        "summary": "Export Csv",
+        "description": "Stream all matching rows as CSV (max EXPORT_CAP).",
+        "operationId": "export_csv_api_audit_export_csv_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "name": "risk_level",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Risk Level"
+            }
+          },
+          {
+            "name": "prediction_label",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Prediction Label"
+            }
+          },
+          {
+            "name": "review_status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Review Status"
+            }
+          },
+          {
+            "name": "reviewer",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reviewer"
+            }
+          },
+          {
+            "name": "date_from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date From"
+            }
+          },
+          {
+            "name": "date_to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/wipe-log-current": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Wipe Log Current",
+        "description": "Truncate log_current. Use this when Memgraph is the new source of\ntruth and you want log_current to mirror it cleanly via\n`/sync-from-memgraph`.\n\nSide effect: dashboard \"Riwayat User\" + \"Graf Transaksi\" will be empty\nimmediately after the call returns. The caller is expected to follow\nup with `/sync-from-memgraph` to refill it.",
+        "operationId": "wipe_log_current_api_admin_wipe_log_current_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/sync-from-memgraph": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Sync From Memgraph",
+        "description": "Rebuild log_current from Memgraph TRANSACTION edges.\n\nPulls each edge from Memgraph and INSERTs a matching row into\nlog_current (with derived columns derived from the edge properties).\nSkips rows whose log_id already exists, so it's safe to run more than\nonce. Capped at `max_rows` (default 100k) — call repeatedly to drain a\nlarger graph.",
+        "operationId": "sync_from_memgraph_api_admin_sync_from_memgraph_post",
+        "parameters": [
+          {
+            "name": "max_rows",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 100000,
+              "title": "Max Rows"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/sync-to-memgraph": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Sync To Memgraph",
+        "description": "Reverse direction: rebuild Memgraph from log_current.\n\nUse this after a Memgraph container reset. Mirrors what the boot hook\ndoes automatically, but is also reachable by hand for fresh-restored\nMemgraph containers that need the backfill immediately.",
+        "operationId": "sync_to_memgraph_api_admin_sync_to_memgraph_post",
+        "parameters": [
+          {
+            "name": "max_rows",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 100000,
+              "title": "Max Rows"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/sync-status": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Sync Status",
+        "description": "Show counts on both sides plus the *current* source-of-truth direction.\n\nReturns:\n    memgraph_nodes:  total node count in Memgraph (MATCH (n) RETURN count(n))\n    memgraph_edges:  total TRANSACTION edges\n    log_current_rows: total rows in log_current\n    direction: which side ACTUALLY holds data right now. Computed from\n               the live counts, NOT a hardcoded architectural label —\n               so after a Memgraph restart (graph empty, log_current\n               populated) the status line correctly says\n               \"log_current → memgraph (mirror)\" instead of the\n               confusing \"memgraph → log_current\" that's still true\n               in steady state but inverted right now.\n\nLogic:\n    both populated         → \"memgraph → log_current (mirror)\"\n                               (steady state, memgraph is design SoT)\n    only memgraph populated → \"memgraph → log_current (mirror)\"\n    only log_current       → \"log_current → memgraph (mirror)\"\n                               (rebuild graph from PG)\n    neither populated      → \"unknown (both empty)\"",
+        "operationId": "sync_status_api_admin_sync_status_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/memgraph-index-check": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Memgraph Index Check",
+        "description": "Probe each `_INDEX_DDL` entry by replaying the parse + checking\nwhether the index already exists in Memgraph.\n\nDiagnostic tool for the VPS-side `[Memgraph] index X skipped: <err>`\nlog lines. Returns each entry with one of three statuses:\n  - \"exists\"      → the index is already in the catalog (no-op)\n  - \"replayed_ok\" → fresh CREATE succeeded\n  - \"error: ...\"  → Cypher parse / runtime error (the cause is here)\n\nThe endpoint never throws — it swallows per-DDL failures and reports\nthem in the payload so the operator can paste one response into a bug\nticket rather than scraping `[Memgraph]` log lines.",
+        "operationId": "memgraph_index_check_api_admin_memgraph_index_check_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/trace-cache": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Trace Cache Info",
+        "description": "Inspect the per-user Memgraph trace cache.\n\nReturns:\n    size:                   how many entries are cached\n    oldest_ttl_remaining:   seconds until the OLDEST cached entry\n                            expires (smallest positive)\n    newest_ttl_remaining:   seconds until the NEWEST cached entry\n                            expires (largest positive)\n    keys:                   cached (function, user_id, ?) tuples so\n                            the operator can see which user the\n                            pipeline is currently warming.\n\nRead-only — clears go through /trace-cache/clear.",
+        "operationId": "trace_cache_info_api_admin_trace_cache_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/trace-cache/clear": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Trace Cache Clear",
+        "description": "Drop every cached trace entry. Use this after a Memgraph backfill\nor a model upgrade so the next inference picks up the fresh graph\nsummary instead of a 120s-old cache.",
+        "operationId": "trace_cache_clear_api_admin_trace_cache_clear_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/reports/{log_id}": {
+      "post": {
+        "tags": [
+          "reports"
+        ],
+        "summary": "Generate Sar Endpoint",
+        "description": "Generate a FinCEN-style SAR for the given transaction and persist it.",
+        "operationId": "generate_sar_endpoint_api_reports__log_id__post",
+        "parameters": [
+          {
+            "name": "log_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Log Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "reports"
+        ],
+        "summary": "Fetch Sar Endpoint",
+        "description": "Fetch the most recent SAR for the given transaction.",
+        "operationId": "fetch_sar_endpoint_api_reports__log_id__get",
+        "parameters": [
+          {
+            "name": "log_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Log Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/reports/{log_id}/pdf": {
+      "get": {
+        "tags": [
+          "reports"
+        ],
+        "summary": "Export Sar Pdf Endpoint",
+        "description": "Render the SAR as PDF and stream it as a download.",
+        "operationId": "export_sar_pdf_endpoint_api_reports__log_id__pdf_get",
+        "parameters": [
+          {
+            "name": "log_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Log Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "GenerateRequest": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label"
+        ],
+        "title": "GenerateRequest"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "LoginBody": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "password": {
+            "type": "string",
+            "title": "Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "password"
+        ],
+        "title": "LoginBody"
+      },
+      "ReviewBody": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "ReviewBody"
+      },
+      "SubmitBody": {
+        "properties": {
+          "user_id": {
+            "type": "integer",
+            "title": "User Id"
+          },
+          "merchant_name": {
+            "type": "string",
+            "title": "Merchant Name"
+          },
+          "amount": {
+            "type": "number",
+            "title": "Amount"
+          },
+          "hour": {
+            "type": "integer",
+            "title": "Hour"
+          },
+          "mcc": {
+            "type": "number",
+            "title": "Mcc",
+            "default": 0.0
+          },
+          "zip": {
+            "type": "number",
+            "title": "Zip",
+            "default": 0.0
+          },
+          "is_online": {
+            "type": "boolean",
+            "title": "Is Online",
+            "default": false
+          },
+          "use_chip": {
+            "type": "boolean",
+            "title": "Use Chip",
+            "default": true
+          },
+          "has_error": {
+            "type": "boolean",
+            "title": "Has Error",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "merchant_name",
+          "amount",
+          "hour"
+        ],
+        "title": "SubmitBody"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}

@@ -8,18 +8,18 @@ PostgreSQL. Features that go into the GAT model are flagged with **[MODEL]**.
 | Column             | Type           | Source        | Description                                              |
 |--------------------|----------------|---------------|----------------------------------------------------------|
 | `log_id`           | BIGSERIAL PK   | DB            | Auto-incrementing transaction id                        |
-| `user_id`          | BIGINT         | IEEE-CIS      | Stable user/card identifier                              |
-| `merchant_name`    | TEXT           | IEEE-CIS      | Merchant string (post-cleaning, lower-cased)             |
+| `user_id`          | BIGINT         | IBM dataset    | Stable user/card identifier                              |
+| `merchant_name`    | TEXT           | IBM dataset    | Merchant string (post-cleaning, lower-cased)             |
 | `amount_log`       | DOUBLE PRECISION | derived    | **[MODEL]** `log(1 + amount)`                            |
 | `time_delta_log`   | DOUBLE PRECISION | derived    | **[MODEL]** `log(1 + seconds since prev tx)`             |
 | `hour`             | SMALLINT       | derived       | **[MODEL]** Hour of day (0..23)                          |
 | `day_of_week`      | SMALLINT       | derived       | **[MODEL]** Day of week (0=Mon..6=Sun)                   |
 | `is_weekend`       | SMALLINT       | derived       | **[MODEL]** 1 if Sat/Sun, else 0                         |
-| `mcc`              | DOUBLE PRECISION | IEEE-CIS    | **[MODEL]** Merchant category code (numeric)             |
-| `zip`              | DOUBLE PRECISION | IEEE-CIS    | **[MODEL]** Postal code (numeric, may be missing)        |
-| `is_online`        | SMALLINT       | IEEE-CIS      | **[MODEL]** 1 if card-not-present / online               |
-| `use_chip`         | SMALLINT       | IEEE-CIS      | **[MODEL]** 1 if chip was used                           |
-| `has_error`        | SMALLINT       | IEEE-CIS      | **[MODEL]** 1 if transaction errored                     |
+| `mcc`              | DOUBLE PRECISION | IBM dataset  | **[MODEL]** Merchant category code (numeric)             |
+| `zip`              | DOUBLE PRECISION | IBM dataset  | **[MODEL]** Postal code (numeric, may be missing)        |
+| `is_online`        | SMALLINT       | IBM dataset    | **[MODEL]** 1 if card-not-present / online               |
+| `use_chip`         | SMALLINT       | IBM dataset    | **[MODEL]** 1 if chip was used                           |
+| `has_error`        | SMALLINT       | IBM dataset    | **[MODEL]** 1 if transaction errored                     |
 | `user_tx_count`    | BIGINT         | derived       | **[MODEL]** Lifetime tx count for this user              |
 | `tx_count_1h`      | BIGINT         | derived       | **[MODEL]** Sliding-window tx count in last 1h           |
 | `merchant_fraud_rate` | DOUBLE PRECISION | derived | **[MODEL]** 0..1, prior fraud rate from training labels  |
@@ -69,7 +69,8 @@ list with safe defaults:
 
 ## Sensitive data handling
 
-- The dataset contains no PII beyond a hashed card identifier (`card1`) — we
-  never store plaintext card numbers.
+- The bundled training data is synthetic and contains no real personal data.
+  When you connect your own data, Lynx stores only the fields listed above; never
+  send card numbers.
 - `Zip` may carry demographic signal — see MODEL_CARD.md "Ethical Considerations".
 - All API endpoints are JWT-gated; cookies are `httponly` and `secure` in prod.

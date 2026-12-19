@@ -18,7 +18,6 @@ that the bucket math is right at the boundary cases.
 
 from __future__ import annotations
 
-import pytest
 from unittest.mock import patch, MagicMock
 
 from fastapi.testclient import TestClient
@@ -199,7 +198,6 @@ def test_monitoring_db_source_returns_null_when_no_inference_data(client: TestCl
     }
 
 
-@pytest.mark.xfail(reason="known issue: 100 ms bucket boundary miscount", strict=False)
 def test_monitoring_db_source_bucket_boundary_at_exactly_100ms(client: TestClient):
     """`<100` means strictly less than. A row at exactly 100.00 ms is
     'medium', not 'fast'. This guards against `≤` vs `<` off-by-one."""

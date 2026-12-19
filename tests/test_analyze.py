@@ -222,7 +222,6 @@ def test_risk_level_thresholds(confidence, expected):
 # ── Saliency fails gracefully ────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(reason="known issue: analyze returns 500 when explainer fails", strict=False)
 def test_analyze_survives_explainer_failure(client: TestClient, monkeypatch):
     """If the explainer crashes, the endpoint still returns 200 with empty
     saliency/attention (matches the silent-fallback contract in the route)."""
@@ -231,7 +230,9 @@ def test_analyze_survives_explainer_failure(client: TestClient, monkeypatch):
 
     # Model that returns logits but fails on `return_attention_weights=True`
     fake_model = MagicMock()
-    fake_model.return_value = torch.tensor([[0.1, 0.9]])
+    fake_model.side_effect = lambda x, ei: torch.log(
+        torch.tensor([[0.1, 0.9]]).repeat(x.shape[0], 1)
+    )
 
     fake_gs = {
         "x": torch.randn(3, 14),

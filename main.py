@@ -50,6 +50,15 @@ async def lifespan(app: FastAPI):
     # raises `column does not exist` (500). ALTER TABLE ADD COLUMN IF NOT
     # EXISTS is fast (~0.05s warm) so the boot cost is negligible.
     try:
+        from services.migrate import run_migrations
+
+        applied = run_migrations()
+        if applied:
+            print(f"[Lynx] Applied migrations: {', '.join(applied)}")
+    except Exception as e:
+        print(f"[Lynx][Warning] migrations failed: {e}")
+
+    try:
         db_service.ensure_critical_columns()
     except Exception as e:
         print(f"[Lynx][Warning] ensure_critical_columns failed: {e}")
@@ -79,7 +88,8 @@ async def lifespan(app: FastAPI):
             except Exception as e:  # noqa: BLE001
                 print(f"[Lynx][Warning] Schema bootstrap step {step_name!r} failed: {e}")
 
-    asyncio.create_task(_schema_bootstrap_background())
+    if os.getenv("LYNX_DISABLE_BACKGROUND_INIT") != "1":
+        asyncio.create_task(_schema_bootstrap_background())
 
     # Kick off ALL Memgraph initialization (driver connect + index DDL +
     # backfill from Postgres) in a background task. None of this should
@@ -142,7 +152,8 @@ async def lifespan(app: FastAPI):
         except Exception as e:
             print(f"[Lynx][Warning] Memgraph background init failed: {e}")
 
-    asyncio.create_task(_memgraph_init_background())
+    if os.getenv("LYNX_DISABLE_BACKGROUND_INIT") != "1":
+        asyncio.create_task(_memgraph_init_background())
     print("[Lynx] Ready.")
     yield
     from services.memgraph_service import close_driver
@@ -171,7 +182,7 @@ app.add_middleware(
     ],
     allow_credentials=True,
     allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type", "X-Requested-With"],
+    allow_headers=["Authorization", "Content-Type", "X-Requested-With", "X-API-Key"],
     expose_headers=["X-RateLimit-Limit", "X-RateLimit-Remaining", "X-RateLimit-Reset"],
 )
 

@@ -44,7 +44,7 @@ suspicion_reason, amount_involved, time_pattern, network_analysis,
 action_taken, recommendation) — this renderer reorganizes them into the
 6 FinCEN 109 Parts and pulls structured fields (date, amount, MCC,
 prediction, confidence, user_id) directly from `tx_meta`. Currency is
-USD throughout (`$1,234.56`) because the IEEE-CIS source dataset is
+USD throughout (`$1,234.56`) because the IBM credit-card source dataset is
 denominated in US dollars.
 """
 

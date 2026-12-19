@@ -89,7 +89,7 @@ Anda analis fraud yang akan menyusun SUSPICIOUS ACTIVITY REPORT (SAR)
 gaya FinCEN. Output dalam Bahasa Indonesia formal, TANPA markdown
 bold/bintang/list. Maksimal 500 kata total.
 
-MATA UANG: dataset IEEE-CIS dalam USD. Tulis nominal dengan awalan
+MATA UANG: dataset IBM credit-card dalam USD. Tulis nominal dengan awalan
 "$" dan format US (mis. "$1,412.32"). JANGAN tulis "Rp" atau format
 rupiah — angka akan keliru magnitude bila dilabel rupiah.
 
@@ -207,7 +207,7 @@ def _resolve_amount_text(amount_log: float | None, tx: dict) -> str:
     readable USD string (`$1,234.56`) when available; otherwise fall
     back to the raw field name.
 
-    The IEEE-CIS fraud dataset is denominated in US dollars, so the SAR
+    The IBM credit-card fraud dataset is denominated in US dollars, so the SAR
     MUST use `$` (not Rp) — otherwise the figure would be mislabeled.
     """
     if amount_log is None:

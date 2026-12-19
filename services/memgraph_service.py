@@ -24,9 +24,9 @@ _MAX_CONNECTION_LIFETIME_SEC = 10
 _QUERY_TIMEOUT_SEC = float(os.getenv("MEMGRAPH_QUERY_TIMEOUT_SEC", "10.0"))
 
 if not MEMGRAPH_URI or not MEMGRAPH_USER or not MEMGRAPH_PASSWORD:
-    raise EnvironmentError(
-        "MEMGRAPH_URI, MEMGRAPH_USER, MEMGRAPH_PASSWORD harus ada di environment variable"
-    )
+    # Not fatal at import: Postgres-only features keep working, graph calls fail
+    # (and are already handled as "Memgraph unavailable" by their callers).
+    print("[Lynx][Warning] MEMGRAPH_URI/USER/PASSWORD not set; graph features disabled")
 
 _driver = None
 _driver_lock = threading.Lock()
@@ -110,6 +110,8 @@ def _trace_cache_stats() -> dict:
 def _get_driver():
     global _driver
     if _driver is None:
+        if not MEMGRAPH_URI or not MEMGRAPH_USER or not MEMGRAPH_PASSWORD:
+            raise EnvironmentError("MEMGRAPH_URI, MEMGRAPH_USER, MEMGRAPH_PASSWORD are not set")
         with _driver_lock:
             if _driver is None:  # double-check setelah acquire lock
                 _driver = GraphDatabase.driver(

@@ -2,6 +2,7 @@
 
 import math
 import os
+import re
 import time
 from datetime import datetime, date, timedelta
 from contextlib import contextmanager
@@ -11,6 +12,13 @@ from psycopg2 import pool
 from dotenv import load_dotenv
 
 load_dotenv()
+
+# Lynx keeps all of its tables in one Postgres schema so it can live next to an
+# existing system without touching it. Use LYNX_DB_SCHEMA=public to adopt
+# tables that already exist in `public`.
+DB_SCHEMA = os.getenv("LYNX_DB_SCHEMA", "lynx")
+if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,62}", DB_SCHEMA):
+    raise EnvironmentError(f"LYNX_DB_SCHEMA is not a valid identifier: {DB_SCHEMA!r}")
 
 _connection_pool: pool.ThreadedConnectionPool | None = None
 
@@ -54,6 +62,7 @@ def _get_pool() -> pool.ThreadedConnectionPool:
             user=user,
             password=password,
             database=database,
+            options=f"-c search_path={DB_SCHEMA},public",
         )
     return _connection_pool
 
@@ -1692,7 +1701,7 @@ _CRITICAL_ALTS = [
     # unreachable. NUMERIC(10,2) covers 0.00 — 99_999_999.99 ms.
     "ALTER TABLE log_current ADD COLUMN IF NOT EXISTS inference_duration_ms NUMERIC(10,2) NULL",
     # Hour-of-day column (0..23) derived from the raw TransactionDT
-    # timestamp. The IEEE-CIS source has `hour` already; the index
+    # timestamp. The IBM credit-card source has `hour` already; the index
     # CREATE statements in ensure_indexes() (idx_log_hour, idx_tx_hour)
     # assume it exists. If the live DB doesn't have it (older snapshot,
     # restored dump, etc.) CREATE INDEX fails with UndefinedColumn and

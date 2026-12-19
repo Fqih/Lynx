@@ -71,3 +71,6 @@ prometheus_data/
 *.mp4
 *.webm
 .playwright-mcp/
+
+# Large assets fetched by scripts/download_models.py
+models/edge_index.pt

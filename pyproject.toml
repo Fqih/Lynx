@@ -16,6 +16,7 @@ dependencies = [
     "psycopg2-binary>=2.9.12",
     "pypdf>=6.14.2",
     "python-dotenv>=1.2.2",
+    "pyyaml>=6.0",
     "python-jose>=3.5.0",
     "python-multipart>=0.0.27",
     "reportlab>=5.0.0",
@@ -30,7 +31,7 @@ dependencies = [
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-extend-exclude = ["notebook"]
+extend-exclude = ["notebook", "docs/notebooks"]
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F"]

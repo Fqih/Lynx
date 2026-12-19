@@ -28,7 +28,20 @@ not a production fraud system. Read [Limitations](#limitations) before using it.
   loop with function tools, then a senior agent synthesizes the final report.
 - **Suspicious-activity report (SAR) drafts**: generated on analyst request, not automatically.
 - **Audit trail** of analyst actions and LLM calls.
-- **Operations**: JWT auth, rate limiting, Prometheus metrics, Docker Compose, Caddy TLS.
+- **Plug and play**: Lynx keeps its own PostgreSQL schema and maps your data through a
+  YAML file, so you never change your production tables. See [docs/INTEGRATION.md](docs/INTEGRATION.md).
+- **Any OpenAI-compatible LLM**, or `LLM_MODE=mock` to run fully offline.
+- **Operations**: JWT auth and `X-API-Key` for services, rate limiting, Prometheus metrics, Docker Compose, Caddy TLS.
+
+## Screenshots
+
+Seeded demo data, `LLM_MODE=mock`.
+
+![Dashboard](docs/assets/screens/dashboard.png)
+
+![Transaction detail](docs/assets/screens/transaction.png)
+
+More: [monitoring](docs/assets/screens/monitoring.png), [audit trail](docs/assets/screens/audit.png), [login](docs/assets/screens/login.png).
 
 ## Architecture
 
@@ -71,18 +84,45 @@ to bound cost.
 
 ## Quick start
 
-Requirements: Python 3.12, [uv](https://docs.astral.sh/uv/), a PostgreSQL
-database, a Memgraph instance, and a DeepSeek API key.
+### Try it in five minutes (Docker, no accounts needed)
 
 ```bash
-git clone https://github.com/Fqih/Lynx.git
-cd Lynx
+git clone https://github.com/Fqih/Lynx.git && cd Lynx
+python3 -m scripts.download_models          # fetches models/edge_index.pt (78 MB) from the release
+docker compose -f docker-compose.dev.yml up --build
+docker compose -f docker-compose.dev.yml exec lynx-api python -m scripts.seed_demo
+```
+
+Open <http://127.0.0.1:8000> and log in as `demo` / `demo-pass` (or `dashboard` /
+`dashboard-pass`). Explanations are placeholders because `LLM_MODE=mock`; export
+`LLM_MODE=live` and `LLM_API_KEY` before `up` for real ones.
+
+### Run from source
+
+Requirements: Python 3.12, [uv](https://docs.astral.sh/uv/), PostgreSQL, a Memgraph
+instance, and an LLM key (or `LLM_MODE=mock`).
+
+```bash
 cp .env.example .env        # fill in real values; never commit .env
 uv sync --frozen
+uv run python -m scripts.download_models
 uv run python -m uvicorn main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
-Open `http://127.0.0.1:8000`. Set `COOKIE_SECURE=false` in `.env` for local HTTP.
+Tables are created automatically on first start. Set `COOKIE_SECURE=false` in `.env`
+for local HTTP.
+
+### Connect your own data
+
+You do not alter your production schema. Send transactions with an API key, and/or
+import labelled history through a column-mapping file:
+
+```bash
+python -m scripts.sync_source --config config/source.yaml --dry-run
+python -m scripts.evaluate --limit 2000     # see how the model scores on YOUR data
+```
+
+Details: [docs/INTEGRATION.md](docs/INTEGRATION.md).
 Configuration reference: [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
 Deployment: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
@@ -90,6 +130,8 @@ Deployment: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ```bash
 uv run --with pytest --with pytest-asyncio --with httpx pytest tests/ -v
+# optional: tests against a real PostgreSQL
+LYNX_TEST_PG_DSN=postgresql://postgres:pw@127.0.0.1:5432/postgres uv run --with pytest --with httpx pytest tests/test_postgres_integration.py
 ```
 
 External services (PostgreSQL, Memgraph, DeepSeek) are mocked, so no
@@ -102,12 +144,13 @@ api/routes/     FastAPI routers (auth, transactions, stats, audit, reports, ...)
 core/           GAT model, inference, explainer, rate limiting
 services/       PostgreSQL, Memgraph, and LLM integrations
 static/         Web frontend (login, demo, dashboard, monitoring)
-models/         GAT weights, edge index, CTGAN generator
+models/         GAT weights and CTGAN generator (edge_index.pt is downloaded)
 data/           Scaler, feature columns, user and merchant statistics
-config/         Decision threshold
+config/         Decision threshold, source mapping example
 docs/           Model card, data dictionary, configuration, deployment
 notebook/       Experiment notebooks
-scripts/        Maintenance and data-loading scripts
+schema/         Versioned SQL migrations (Lynx's own tables)
+scripts/        Sync, seed, evaluate, model download, and maintenance scripts
 prometheus/     Prometheus scrape config
 tests/          Pytest suite
 ```
@@ -115,19 +158,23 @@ tests/          Pytest suite
 ## Documentation
 
 - [Model card](docs/MODEL_CARD.md): architecture, data, metrics, limitations
+- [Experiment results](docs/RESULTS.md): GCN vs GAT vs GraphSAGE, training setup, caveats
 - [Data dictionary](docs/DATA_DICTIONARY.md)
+- [Integrating with your system](docs/INTEGRATION.md)
+- [API reference](docs/API.md) and [openapi.json](docs/openapi.json)
 - [Configuration](docs/CONFIGURATION.md)
 - [Deployment](docs/DEPLOYMENT.md)
 - [Changelog](CHANGELOG.md), [Contributing](CONTRIBUTING.md), [Security policy](SECURITY.md)
 
 ## Limitations
 
-- Metrics in the model card come from a single held-out split during thesis
-  work; re-evaluate before relying on them.
-- The model was trained on one public dataset and will drift on other data.
+- Reported metrics (GAT: F1 0.933, ROC-AUC 0.992) are on a balanced sample, not the
+  real 0.12% fraud rate, from a single random split. Precision will be lower in
+  production. See [docs/RESULTS.md](docs/RESULTS.md) and run `scripts/evaluate.py` on your data.
+- The model was trained on one synthetic public dataset and will drift on other data.
 - LLM explanations are generated text. They can be wrong and must not be the
   sole basis for blocking a customer.
-- The training data is subject to its original dataset license; check it
+- The training data (IBM credit-card transactions) has its own license; check it
   before redistributing the weights or derived data.
 
 ## Security

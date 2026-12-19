@@ -30,6 +30,8 @@ def _set_test_env():
     os.environ["MEMGRAPH_USER"] = "test"
     os.environ["MEMGRAPH_PASSWORD"] = "test"
     os.environ["DEEPSEEK_API_KEY"] = "sk-test"
+    # Background warm-up tasks would consume mocks installed by individual tests.
+    os.environ["LYNX_DISABLE_BACKGROUND_INIT"] = "1"
     yield
 
 
@@ -68,11 +70,17 @@ def client():
         "next_node_idx": 0,
     }
 
+    real_get_conn = db_service.get_conn
+    real_close_driver = memgraph_service.close_driver
     db_service.get_conn = lambda: _nullcontext()
     memgraph_service.close_driver = lambda: None
 
-    with TestClient(app) as c:
-        yield c
+    try:
+        with TestClient(app) as c:
+            yield c
+    finally:
+        db_service.get_conn = real_get_conn
+        memgraph_service.close_driver = real_close_driver
 
 
 class _nullcontext:

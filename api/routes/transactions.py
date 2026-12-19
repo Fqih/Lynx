@@ -39,9 +39,25 @@ _graph_state_lock = threading.Lock()
 # ── Auth helper ────────────────────────────────────────────────────────────────
 
 
+def _api_key_ok(candidate: str | None) -> bool:
+    """True when `candidate` matches one of LYNX_API_KEYS (comma-separated)."""
+    import hmac
+    import os
+
+    if not candidate:
+        return False
+    keys = [k.strip() for k in os.getenv("LYNX_API_KEYS", "").split(",") if k.strip()]
+    return any(hmac.compare_digest(candidate, k) for k in keys)
+
+
 def _require_auth(request: Request) -> dict:
     from api.routes.auth import COOKIE_NAME, SECRET_KEY, ALGORITHM
     from jose import jwt, JWTError
+
+    # Machine-to-machine clients (your payment system) authenticate with
+    # `X-API-Key` instead of a browser cookie.
+    if _api_key_ok(request.headers.get("x-api-key")):
+        return {"sub": "api-key", "role": "service"}
 
     token = request.cookies.get(COOKIE_NAME)
     if not token:

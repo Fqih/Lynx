@@ -1,0 +1,59 @@
+# Self-contained local stack: Lynx + PostgreSQL + Memgraph, no external accounts.
+#   python -m scripts.download_models   # once: fetches models/edge_index.pt
+#   docker compose -f docker-compose.dev.yml up --build
+#   docker compose -f docker-compose.dev.yml exec lynx-api python -m scripts.seed_demo
+# Then open http://127.0.0.1:8000  (login: demo / demo-pass or dashboard / dashboard-pass)
+# LLM_MODE=mock means explanations are placeholders; set LLM_MODE=live and
+# LLM_API_KEY in your shell to use a real provider.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: lynx-dev
+      POSTGRES_DB: lynx
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d lynx"]
+      interval: 5s
+      retries: 10
+
+  memgraph:
+    image: memgraph/memgraph:latest
+    command: ["--also-log-to-stderr", "--log-level=WARNING"]
+    volumes:
+      - mgdata:/var/lib/memgraph
+
+  lynx-api:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      SECRET_KEY: dev-only-secret-change-me
+      COOKIE_SECURE: "false"
+      DEMO_USERNAME: demo
+      DEMO_PASSWORD: demo-pass
+      DASHBOARD_USERNAME: dashboard
+      DASHBOARD_PASSWORD: dashboard-pass
+      POSTGRES_HOST: postgres
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: lynx-dev
+      POSTGRES_DB: lynx
+      MEMGRAPH_URI: bolt://memgraph:7687
+      MEMGRAPH_USER: lynx
+      MEMGRAPH_PASSWORD: lynx-dev
+      LLM_MODE: ${LLM_MODE:-mock}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.deepseek.com/v1}
+      LYNX_API_KEYS: dev-api-key
+      CORS_ORIGIN_1: http://127.0.0.1:8000
+    volumes:
+      - ./models:/app/models:ro
+
+volumes:
+  pgdata:
+  mgdata:

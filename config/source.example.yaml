@@ -1,0 +1,41 @@
+# Map YOUR system's data onto Lynx's fields. Copy to config/source.yaml.
+# Lynx only reads from your database (use a read-only account) and writes only
+# into its own schema (LYNX_DB_SCHEMA). Your production tables are never altered.
+
+source:
+  # Where to read from. One of:
+  #   dsn_env: name of an env var holding a PostgreSQL DSN, e.g. SOURCE_DATABASE_URL
+  #   csv:     path to a CSV file (column names below refer to its header)
+  dsn_env: SOURCE_DATABASE_URL
+
+  # Option A: a SELECT that aliases your columns to the Lynx field names.
+  # Use %(since)s to make the sync incremental (--since 2026-01-01).
+  query: |
+    SELECT customer_id  AS user_id,
+           shop_name    AS merchant_name,
+           amount_idr   AS amount,
+           created_at   AS timestamp,
+           category_code AS mcc,
+           (channel = 'web')::int AS is_online,
+           is_chargeback AS is_fraud
+    FROM payments
+    WHERE created_at >= %(since)s
+
+  # Option B (instead of `query`): name a table and map columns directly.
+  # table: payments
+  # columns:
+  #   user_id: customer_id
+  #   merchant_name: shop_name
+  #   amount: amount_idr
+  #   timestamp: created_at
+  #   is_fraud: is_chargeback
+
+# Lynx fields: user_id, merchant_name, amount, timestamp are required.
+# Optional: is_fraud (0/1 label), mcc, zip, is_online, use_chip, has_error.
+options:
+  # Non-numeric user ids (UUIDs, emails) are hashed to a stable 63-bit integer.
+  hash_non_numeric_user_id: true
+  # Multiply amounts so they match the unit the model was trained on.
+  amount_scale: 1.0
+  # Treat these is_fraud values as fraud (anything else is 0).
+  fraud_values: [1, "1", true, "true", "TRUE", "yes", "Yes", "fraud", "FRAUD"]

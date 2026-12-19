@@ -34,9 +34,9 @@ risk pipeline. Each incoming transaction is scored within ~50 ms (CPU inference)
 
 ## Training Data
 
-- **Source**: IEEE-CIS Fraud Detection dataset (Kaggle, 2019)
-- **Shape**: ~590 k transactions, ~650 k identities
-- **Positive rate (fraud)**: ~3.5%
+- **Source**: IBM credit-card transactions dataset (24.4M synthetic card transactions, 0.12% fraud). Check the dataset's own license before redistributing derived files.
+- **Training sample**: all 29,757 fraud rows + 148,785 random non-fraud rows (178,542 total, 16.67% fraud)
+- **Split**: random 70 / 15 / 15, seed 42
 - **Class imbalance handling**: weighted CrossEntropyLoss
 
 ## Features
@@ -65,8 +65,8 @@ All numeric features are standardized with the fitted `data/scaler.pkl`.
 
 ## Graph Structure
 
-- Each transaction is a node; edges connect transactions that share a
-  `card1` or `card1+addr1` fingerprint.
+- Each transaction is a node. Edges: 10 feature-space nearest neighbours plus the
+  10 previous transactions of the same user (both directions, deduplicated).
 - Static edge_index from `models/edge_index.pt` (precomputed from training).
 - Live inference: new transactions are appended as nodes; the live portion
   is FIFO-evicted at `LIVE_GRAPH_WINDOW` (default 5,000 nodes) to bound
@@ -74,15 +74,17 @@ All numeric features are standardized with the fitted `data/scaler.pkl`.
 
 ## Performance
 
-Single-fold metrics on a held-out 20% test split (numbers below were recorded
-during thesis experimentation; production should re-evaluate):
+Held-out 15% test split of the balanced sample (see [RESULTS.md](RESULTS.md) for
+setup, figures, and caveats). The sample is 16.67% fraud, not the real 0.12%, so
+precision at production prevalence will be lower.
 
-| Metric    | Value |
+| Metric    | GAT   |
 |-----------|-------|
-| ROC-AUC   | 0.94  |
-| PR-AUC    | 0.61  |
-| F1 @ 0.5  | 0.46  |
-| Recall @ 0.5 | 0.62 |
+| Precision | 0.953 |
+| Recall    | 0.914 |
+| F1        | 0.933 |
+| AUPRC     | 0.977 |
+| ROC-AUC   | 0.992 |
 
 Tuned threshold from `config/thresholds.json` is the operationally-used cut-off.
 
@@ -100,9 +102,8 @@ For every prediction the system returns:
 
 ## Limitations
 
-- Trained on a 2019 dataset — fraud patterns drift, model should be re-trained
-  at least quarterly.
-- The static graph assumes the underlying card1→address graph is stable;
+- Trained on one synthetic public dataset; fraud patterns on real portfolios differ and drift, so re-train regularly.
+- The static graph assumes the underlying user and feature-neighbour graph is stable;
   re-indexing is required when card pools churn.
 - Model size is small (94k params) — easy to deploy, but may underfit
   patterns visible only in larger architectures.
@@ -122,7 +123,7 @@ For every prediction the system returns:
 ## Maintenance
 
 - Owner: Fqih (https://github.com/Fqih)
-- Re-train cadence: quarterly, or when PR-AUC drops >5% in shadow mode
+- Re-train cadence: quarterly, or when AUPRC drops >5% in shadow mode
 - Versioning: model weights + config + scaler should be tagged together
   (semantic versioning — bump minor for retrain, major for architecture
   changes).
